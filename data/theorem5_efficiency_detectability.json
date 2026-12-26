@@ -1,0 +1,134 @@
+{
+  "operating_point_Te1000_Tl300": {
+    "nu_exact_cm_s": "2.53740093e+07",
+    "E_exact_V_cm": "1.01784670e+05",
+    "eEd_meV": "20.356934",
+    "J_A_cm2": "4.06536448e+06",
+    "P_joule_2nm_W_m2": "8.27583568e+08"
+  },
+  "blackbody_reststrahlen": {
+    "T_300K": {
+      "M_rest_W_m2": "6.6741397209e+01",
+      "M_rest_uW_mm2": "66.741397",
+      "frac_of_SB": "1.4531101553e-01"
+    },
+    "T_600K": {
+      "M_rest_W_m2": "6.2239301889e+02",
+      "M_rest_uW_mm2": "622.393019",
+      "frac_of_SB": "8.4693089123e-02"
+    },
+    "T_1000K": {
+      "M_rest_W_m2": "1.7813667717e+03",
+      "M_rest_uW_mm2": "1781.366772",
+      "frac_of_SB": "3.1415328808e-02"
+    },
+    "T_4000K": {
+      "M_rest_W_m2": "1.2262370496e+04",
+      "M_rest_uW_mm2": "12262.370496",
+      "frac_of_SB": "8.4473936148e-04"
+    }
+  },
+  "kirchhoff_far_field_Te1000_Tl300": {
+    "P_FF_max_W_m2": "1.71462537e+03",
+    "P_FF_max_uW_mm2": "1714.6254",
+    "eta_WP_FF_max": "2.07184560e-06"
+  },
+  "uv_log_divergence": {
+    "C_UV_coeff": "5.16781835e-06",
+    "slope_at_1e12_to_1e13": "5.16529244e-06",
+    "slope_ratio_to_C_UV": "0.99951122"
+  },
+  "cutoff_scan_Te1000_Tl300": [
+    {
+      "qmax_m1": "1.00e+07",
+      "P_rad_sat_W_m2": "3.119945e+00",
+      "P_rad_exact_eta1_W_m2": "1.176357e+00",
+      "P_rad_exact_eta6_W_m2": "2.858858e-01",
+      "eta2_sat": "6.374519e-10",
+      "eta_WP_sat": "3.769946e-09",
+      "eta_WP_exact_eta1": "1.421436e-09",
+      "P_id_over_P_joule": "2.123726e-05"
+    },
+    {
+      "qmax_m1": "3.00e+07",
+      "P_rad_sat_W_m2": "2.791273e+01",
+      "P_rad_exact_eta1_W_m2": "1.052670e+01",
+      "P_rad_exact_eta6_W_m2": "2.558529e+00",
+      "eta2_sat": "5.724148e-09",
+      "eta_WP_sat": "3.372799e-08",
+      "eta_WP_exact_eta1": "1.271980e-08",
+      "P_id_over_P_joule": "1.981685e-04"
+    },
+    {
+      "qmax_m1": "1.00e+08",
+      "P_rad_sat_W_m2": "2.677510e+02",
+      "P_rad_exact_eta1_W_m2": "1.012327e+02",
+      "P_rad_exact_eta6_W_m2": "2.463342e+01",
+      "eta2_sat": "5.555199e-08",
+      "eta_WP_sat": "3.235335e-07",
+      "eta_WP_exact_eta1": "1.223232e-07",
+      "P_id_over_P_joule": "2.185210e-03"
+    },
+    {
+      "qmax_m1": "2.50e+08",
+      "P_rad_sat_W_m2": "1.264750e+03",
+      "P_rad_exact_eta1_W_m2": "4.862243e+02",
+      "P_rad_exact_eta6_W_m2": "1.192534e+02",
+      "eta2_sat": "2.675442e-07",
+      "eta_WP_sat": "1.528245e-06",
+      "eta_WP_exact_eta1": "5.875230e-07",
+      "P_id_over_P_joule": "1.337968e-02"
+    },
+    {
+      "qmax_m1": "1.00e+09",
+      "P_rad_sat_W_m2": "8.000050e+03",
+      "P_rad_exact_eta1_W_m2": "3.063963e+03",
+      "P_rad_exact_eta6_W_m2": "7.551621e+02",
+      "eta2_sat": "1.775331e-06",
+      "eta_WP_sat": "9.666758e-06",
+      "eta_WP_exact_eta1": "3.702301e-06",
+      "P_id_over_P_joule": "2.022955e-01"
+    },
+    {
+      "qmax_m1": "5.00e+09",
+      "P_rad_sat_W_m2": "2.904402e+04",
+      "P_rad_exact_eta1_W_m2": "4.190237e+03",
+      "P_rad_exact_eta6_W_m2": "9.747366e+02",
+      "eta2_sat": "6.785826e-06",
+      "eta_WP_sat": "3.509497e-05",
+      "eta_WP_exact_eta1": "5.063219e-06",
+      "P_id_over_P_joule": "4.733293e+00"
+    }
+  ],
+  "eta2_table_qmax_5e9_Te1000": {
+    "Tl_0K": {
+      "nu_exact_cm_s": "2.598435e+07",
+      "exact_eta1": "9.467557e-07",
+      "exact_eta6": "2.196281e-07",
+      "paper_4pi3_eta1": "4.184810e-06",
+      "paper_8pi3_eta1": "4.491792e-06",
+      "sat_ceiling": "6.824388e-06"
+    },
+    "Tl_300K": {
+      "nu_exact_cm_s": "2.537401e+07",
+      "exact_eta1": "9.414059e-07",
+      "exact_eta6": "2.183871e-07",
+      "paper_4pi3_eta1": "4.161163e-06",
+      "paper_8pi3_eta1": "4.466410e-06",
+      "sat_ceiling": "6.785826e-06"
+    },
+    "Tl_600K": {
+      "nu_exact_cm_s": "1.939012e+07",
+      "exact_eta1": "8.524654e-07",
+      "exact_eta6": "1.977547e-07",
+      "paper_4pi3_eta1": "3.768032e-06",
+      "paper_8pi3_eta1": "4.044440e-06",
+      "sat_ceiling": "6.144727e-06"
+    }
+  },
+  "manley_rowe_bounds": {
+    "V_0.2V": "0.603183",
+    "V_0.4V": "0.301592",
+    "V_1.0V": "0.120637"
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "sympy_checks": {
+    "kms_convex_combination_verified": true,
+    "kms_eta2_net_rate_verified": true,
+    "negf_2407_00430_eq265_266_swap_ratio_eq_exp_beta_hw": true,
+    "negf_2407_00430_eq265_266_negative_Nss_limit_verified": true,
+    "negf_2407_00430_eq481_484_angular_integral_exact": true
+  },
+  "sic_constants": {
+    "eps_st_LST": "9.74197791722",
+    "hbar_wL_meV": "120.636625002",
+    "hbar_wL_over_kB_K": "1399.92990095",
+    "E_F_V_cm": "300662.467381"
+  },
+  "eta1_universal_ceilings_Td600K": {
+    "Te_600K": {
+      "N_TH_Te": "0.1073992294",
+      "N_TH_600K": "0.1073992294",
+      "eta1_max": "1.0"
+    },
+    "Te_1000K": {
+      "N_TH_Te": "0.3273412737",
+      "N_TH_600K": "0.1073992294",
+      "eta1_max": "3.047892202"
+    },
+    "Te_1500K": {
+      "N_TH_Te": "0.6481499723",
+      "N_TH_600K": "0.1073992294",
+      "eta1_max": "6.034959245"
+    },
+    "Te_2000K": {
+      "N_TH_Te": "0.9865025462",
+      "N_TH_600K": "0.1073992294",
+      "eta1_max": "9.185378255"
+    },
+    "Te_4000K": {
+      "N_TH_Te": "2.386391763",
+      "N_TH_600K": "0.1073992294",
+      "eta1_max": "22.21982203"
+    }
+  },
+  "appendix_C_Te1000K": {
+    "Tl_0K": {
+      "inv_tau_E_s1": "2.20483466337e+13",
+      "inv_tau_m_s1": "2.66489225216e+13",
+      "nu_exact_cm_s": "25984346.6453",
+      "nu_eq575_cm_s": "21850143.9468",
+      "nu_ratio_exact_over_eq575": "1.189207115",
+      "E_exact_V_cm": "102363.094253",
+      "E_eq578_V_cm": "102363.094253"
+    },
+    "Tl_300K": {
+      "inv_tau_E_s1": "2.14087983198e+13",
+      "inv_tau_m_s1": "2.71357187959e+13",
+      "nu_exact_cm_s": "25374009.3069",
+      "nu_eq575_cm_s": "21336913.4668",
+      "nu_ratio_exact_over_eq575": "1.189207115",
+      "E_exact_V_cm": "101784.670424",
+      "E_eq578_V_cm": "101784.670424"
+    },
+    "Tl_600K": {
+      "inv_tau_E_s1": "1.4814381265e+13",
+      "inv_tau_m_s1": "3.21551013565e+13",
+      "nu_exact_cm_s": "19390117.0935",
+      "nu_eq575_cm_s": "16305079.9552",
+      "nu_ratio_exact_over_eq575": "1.189207115",
+      "E_exact_V_cm": "92168.4458473",
+      "E_eq578_V_cm": "92168.4458473"
+    }
+  },
+  "appendix_D_audit": {
+    "bulk_conwell_rate_s1": "2.204834663369e+13",
+    "bulk_int_Gp_rate_s1": "2.204834663369e+13",
+    "bulk_crossval_ratio": "1.00000000000000",
+    "inflation_factor_4pi3": "124.025106721199",
+    "inflation_factor_8pi3": "248.050213442399",
+    "q1e7_Gp_exact_eta1_s1": "7.4642373922e+10",
+    "q1e7_gamma_m_s1": "3.7673031346e+11",
+    "q1e7_Gp_over_gamma_exact_eta1": "0.1981321153",
+    "q1e7_Gp_over_gamma_exact_eta6": "0.0330220192",
+    "q1e7_Gp_over_gamma_4pi3_eta1": "24.5733567511",
+    "q1e7_Gp_over_gamma_8pi3_eta1": "49.1467135022"
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "files": {
+    "README.md": {
+      "bytes": 5807,
+      "sha256": "f9bc7cf63536b46f66f885f8829f959c1e4bb6bb5514866752b68d948305abc8"
+    },
+    "check_output.txt": {
+      "bytes": 1019,
+      "sha256": "0f55a26d10b46ee0ae5e873efc7daf2d747bec1df49078d56b9d81957dc8d9d0"
+    },
+    "data/theorem1_continuum_poynting.json": {
+      "bytes": 1476,
+      "sha256": "7a6911b8f05817b1ad199ce8d628f752decb661a5e880354ca6c4f23aba0003c"
+    },
+    "data/theorem2_dispersion_ml_parity.json": {
+      "bytes": 3291,
+      "sha256": "63b22f8a486b2f43952aa8182a3b123b007d70b3ed6191aac16b6e11f1850238"
+    },
+    "data/theorem3_retarded_poynting.json": {
+      "bytes": 4396,
+      "sha256": "deaebb74f64a3185f94d1bceed988d81953f8698c63f9439cdaf3d0393934a86"
+    },
+    "data/theorem4_kms_negf_audit.json": {
+      "bytes": 2688,
+      "sha256": "42249b31377ef6ce4fc423cfcfe63f02f08cdb8918fb9040b21fc5b73199bc91"
+    },
+    "data/theorem5_efficiency_detectability.json": {
+      "bytes": 4057,
+      "sha256": "5edd9e4efaf2aac788b90323555ae154fda525489ba7be766bb1e19a569b8b9e"
+    },
+    "log.md": {
+      "bytes": 4652,
+      "sha256": "e3e5c9bdc9bac6179e43fdc437a6d6f1925d57de303a1b33dda8ce1d2fd6f1b6"
+    },
+    "proof.md": {
+      "bytes": 45637,
+      "sha256": "0ff9e12167f4f410840937b7bae4c303e7cae6d48d786ab148c7456eb5cc7a8f"
+    },
+    "summary.json": {
+      "bytes": 998,
+      "sha256": "146ba6bacc5e59c048870189e6558431682d2498f07f210a71f33f733705f847"
+    },
+    "trace/events.jsonl": {
+      "bytes": 281597,
+      "sha256": "cf95e159c592bf1e399d1d612052397861cca6f9507fee604556949aaacc117a"
+    },
+    "verify.py": {
+      "bytes": 22548,
+      "sha256": "e5d8f6fc9b8eefc654054104dd3d7aaaa92369bf863584ae5cab9849e3ffcb7b"
+    },
+    "verify.sh": {
+      "bytes": 252,
+      "sha256": "71adb55fc736b6e005d4515b5b2b0e08b394a091ee1f97e736520bdee2823442"
+    }
+  },
+  "problem": "PC-001948"
+}

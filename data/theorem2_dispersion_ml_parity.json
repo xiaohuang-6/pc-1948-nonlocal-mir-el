@@ -1,0 +1,115 @@
+{
+  "sympy_checks": {
+    "ml_enz_factorization_exact": true,
+    "ml_tan_check_err_M200": "0.00101321",
+    "eq200_2105_13219_dim_typo_verified": true,
+    "eq111_2407_00430_factor2_series": "ep + ep**3/8",
+    "eq91_443_2407_00430_zeta1_eq_0": true,
+    "eq91_443_2407_00430_parity_wrong": true
+  },
+  "sic_2nm_modes": {
+    "n1": {
+      "xi_nm1": "1.57079632679",
+      "w_q0_cm1": "964.59848345",
+      "w_q1e7_cm1": "964.598141466",
+      "in_reststrahlen": true
+    },
+    "n2": {
+      "xi_nm1": "4.71238898038",
+      "w_q0_cm1": "894.550226909",
+      "w_q1e7_cm1": "894.549858146",
+      "in_reststrahlen": true
+    },
+    "n3": {
+      "xi_nm1": "7.85398163397",
+      "w_q0_cm1": "734.683507942",
+      "w_q1e7_cm1": "734.683058936",
+      "in_reststrahlen": false
+    }
+  },
+  "sic_2nm_w_ENZ_q1e7_cm1": "970.157033552",
+  "sic_2nm_w_ENZ_q1e8_cm1": "948.185479508",
+  "sic_2nm_coupling_q1e7": {
+    "n1": {
+      "Omega_RWA_cm1": "4.41287321",
+      "Theta_Hopfield_cm1": "8.825746421"
+    },
+    "n2": {
+      "Omega_RWA_cm1": "4.582393544",
+      "Theta_Hopfield_cm1": "9.164787088"
+    }
+  },
+  "sic_2nm_q1e8_full_vs_ML": {
+    "upper": {
+      "full_G_cm1": "973.0",
+      "ML_N2_cm1": "972.300626429",
+      "diff_N2_cm1": "-0.69937357",
+      "ML_N5_cm1": "972.69210852",
+      "diff_N5_cm1": "-0.30789148",
+      "ML_N20_cm1": "972.903561753",
+      "diff_N20_cm1": "-0.096438247"
+    },
+    "middle": {
+      "full_G_cm1": "945.39751428",
+      "ML_N2_cm1": "943.571747205",
+      "diff_N2_cm1": "-1.8257671",
+      "ML_N5_cm1": "944.683689034",
+      "diff_N5_cm1": "-0.71382525",
+      "ML_N20_cm1": "945.190644895",
+      "diff_N20_cm1": "-0.20686938"
+    },
+    "lower": {
+      "full_G_cm1": "891.197234783",
+      "ML_N2_cm1": "891.009509098",
+      "diff_N2_cm1": "-0.18772569",
+      "ML_N5_cm1": "891.135861969",
+      "diff_N5_cm1": "-0.061372814",
+      "ML_N20_cm1": "891.181305075",
+      "diff_N20_cm1": "-0.015929708"
+    }
+  },
+  "removable_wL_degeneracy_audit": {
+    "q1e7": {
+      "H_exact_wL_lhopital": "1.30844820836",
+      "r_even_wL_lossless": "0.528528211683",
+      "Im_r_even_wL_gam0p01": "0.00020020765",
+      "inv_abs_G_wL_gam0p01": "45170.93561"
+    },
+    "q3e7": {
+      "H_exact_wL_lhopital": "1.90768576954",
+      "r_even_wL_lossless": "0.0483906898778",
+      "Im_r_even_wL_gam0p01": "0.00027670696",
+      "inv_abs_G_wL_gam0p01": "30370.31692"
+    },
+    "q1e8": {
+      "H_exact_wL_lhopital": "3.99826178061",
+      "r_even_wL_lossless": "-0.499782628116",
+      "Im_r_even_wL_gam0p01": "0.00020721359",
+      "inv_abs_G_wL_gam0p01": "14458.44081"
+    }
+  },
+  "physical_reststrahlen_poles_2nm": {
+    "q1e7": {
+      "lower": "894.25645817",
+      "middle": "962.233988762"
+    },
+    "q1e8": {
+      "lower": "891.197234783",
+      "middle": "945.39751428"
+    }
+  },
+  "ml_upper_apparent_Zphot_inf_q1e8": "0.2933719864",
+  "sic_5nm_n2_2105_13219": {
+    "w_n_cm1": "965.0892574",
+    "Omega_R_approx_cm1": "3.687692773",
+    "Omega_R_exact_cm1": "3.687719695",
+    "printed_cm1": "3.7"
+  },
+  "softening_thresholds_q1e7_nm": {
+    "d_n1_bare_zero": "0.2622574849",
+    "d_inst_N1": "0.2623402477",
+    "d_n2_bare_zero": "0.7867724548",
+    "d_inst_N2": "0.7868551517"
+  },
+  "split_ratio_2407_00430_at_0p01": "1.99997499922"
+}

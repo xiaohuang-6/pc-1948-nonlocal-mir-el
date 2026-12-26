@@ -1,0 +1,44 @@
+{
+  "sympy_checks": {
+    "real_axis_passivity_verified": true,
+    "uhp_pole_iff_k_gt_wT_over_beta": true,
+    "uhp_zero_iff_k_gt_wL_over_betaL": true,
+    "isotropic_stress_div_verified": true,
+    "hybrid_poynting_vg_identity_verified": true,
+    "pekar_ridley_and_fuchs_kliewer_passive": true,
+    "jcp2201_10948_eq58_positive_stiffness_gives_blue_shift": true,
+    "jcp2201_10948_eq671_diff_exact": "d",
+    "jcp2201_10948_eq689_sign_swap_verified": true
+  },
+  "sic_1908_03806": {
+    "wF_cm1": "934.486847962",
+    "l_ph_nm": "11.8486853753",
+    "l_ph_printed_nm": "12",
+    "r_NL_exact_nm": "0.612772563691",
+    "r_NL_printed_nm": "6.1",
+    "r_NL_printed_over_exact": "9.95475378868",
+    "effective_bulk_modulus_bL2_minus_4o3_bT2_m2_s2": "125222100.000",
+    "k_cL_pole_nm1": "9.74382724324",
+    "d_min_L_pole_nm": "0.322418755502",
+    "k_cL_zero_nm1": "11.9089861923",
+    "d_min_L_zero_nm": "0.263800176007",
+    "k_cT_pole_nm1": "16.3887979534",
+    "d_min_T_pole_nm": "0.191691462823"
+  },
+  "gold_1908_03806": {
+    "l_pl_angstrom": "0.966303724628",
+    "l_pl_printed_angstrom": "1"
+  },
+  "aln_1908_03806": {
+    "l_ph_855_nm": "1.45176166913",
+    "l_ph_printed_nm": "1.5",
+    "k_cL_zero_nm1": "32.7607635334",
+    "d_min_L_zero_nm": "0.0958949766353"
+  },
+  "sic_2206_03812_thresholds": {
+    "k_cL_pole_nm1": "9.79991272927",
+    "d_min_L_pole_nm": "0.320573533702",
+    "k_cL_zero_nm1": "11.9790390522",
+    "d_min_L_zero_nm": "0.262257484919"
+  }
+}

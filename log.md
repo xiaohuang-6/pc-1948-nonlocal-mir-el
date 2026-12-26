@@ -1,0 +1,24 @@
+# Development Log — PC-001948
+
+Chronological record of duplicate checks, primary-source LaTeX inspection, exact derivations, self-fixes, and verification steps.
+
+1. **Duplicate and scope check.** Queried `problems_index_live.json` (`PC-1948`, `PC-001948`, open, `V6`, `has_checker=false`, primary URL `https://arxiv.org/abs/2503.00519`) and searched `OpenRSI-Foundation/physics-commons` issues (`--state all`) across `"PC-1948"`, `"PC-001948"`, `"2503.00519"`, `"phonon polariton"`, `"electroluminescence"`, `"De Liberato"`, and `"polar crystal"`. Confirmed zero prior submissions on `PC-1948` from any author.
+2. **Primary-source arXiv LaTeX inspection.** Downloaded and read directly the open-access arXiv LaTeX sources (and exact version stamps from abstract pages) of:
+   - `arXiv:2503.00519v2` (`Contributions/De-Liberato/De-Liberato.tex` and `references.bib`)
+   - `arXiv:2407.00430v1` (*Non-equilibrium Electrical Generation of Surface Phonon Polaritons*, Gubbin et al. 2024)
+   - `arXiv:2206.03812v3` (*Electrical Generation of Surface Phonon Polaritons*, Gubbin & De Liberato 2023)
+   - `arXiv:2201.10948v1` (*Polaritonic quantisation in nonlocal polar material*, Gubbin & De Liberato 2022, DOI `10.1063/5.0076234`)
+   - `arXiv:2105.13219v2` (*Quantum theory of longitudinal-transverse polaritons in nonlocal thin films*, Gubbin & De Liberato 2021/2022)
+   - `arXiv:2008.07305v1` (*Nonlocal Scattering Matrix Description of Anisotropic Polar Heterostructures*, DOI `10.1103/PhysRevB.102.235301`)
+   - `arXiv:2006.05208v1` (*Nonlocal Response of Polar Nanostructures*)
+   - `arXiv:1908.03806v2` (*Optical Nonlocality in Polar Dielectrics*, DOI `10.1103/PhysRevX.10.021027`)
+3. **False alarms ruled out & self-fixes during derivation:**
+   - Initially questioned `2 \beta_L^2 / d^2` in `arXiv:2206.03812v3` Eq. (5) vs. `8 \beta_L^2 / d^2` in `arXiv:2105.13219v2` Eq. (185); checking the commutator/secular algebra confirmed RWA $\Omega = \Theta/2$ accounts for the factor of $4$ in $|\Omega|^2$. The **real** error is in `arXiv:2407.00430v1` Eq. (111), which plugs $|\Omega|^2$ into the non-RWA Hopfield formula expecting $|\Theta|^2$, halving the resonant splitting.
+   - Initially wrote `1/(2\pi)` short in the exploratory 3D bulk Fröhlich integral check; cross-validating directly against the 3D Conwell formula revealed the `0.1591549 = 1/(2\pi)` factor immediately. Fixing it achieved `0.99999999999993` agreement with bulk Conwell and `1.0000000000000004` thin-film-to-bulk agreement, locking in the exact $4\pi^3$ / $8\pi^3$ inflation of `arXiv:2206.03812v3` Eq. (597).
+   - Confirmed `arXiv:2407.00430v1` angular integral Eqs. (481)–(484) is **exact** (both symbolically via parametric differentiation and numerically to `<1e-22`).
+   - Caught a missing `**2` on `w` in the exploratory `deps_dw` expression of `build_theorem3()` via our `vg_poyn == vg_impl` cross-check; fixed before generating certificates.
+   - Fixed SymPy sign check `prod - target_num == 0` in `build_theorem2()` and parameterized `w_L = \sqrt{\omega_n^2 + \beta_L^2\xi_n^2}` for positive-domain cancellation in Eq. (200).
+   - Replaced slow `sp.integrate` with exact FTC `sp.diff` verification and normalized `F_ml` by $\omega_L^2$ with deterministic bisection so all five theorem builds finish in `<5 s` total.
+   - **Major discovery while checking `build_theorem2()` output:** `full_G_cm1` returned `973.0` ($\omega_L$) exactly on the upper branch! Re-deriving the exact symmetric TM Fresnel reflection coefficient $r_{\mathrm{even}}(\omega,q)$ from scratch in SymPy revealed that $G(\omega_L,q)=0$ is a **removable $0/0$ Helmholtz degeneracy** ($\epsilon_2(\omega_L)=0$, $\alpha_2=\xi_{\mathrm{ev}}=q$), with $H_{\mathrm{exact}}(\omega_L,q)>1$ everywhere outside the light line and completely smooth total internal fields $\mathbf{E}_{\mathrm{tot}}, \mathbf{X}_{\mathrm{tot}}$ across $\omega_L$. Added exact L'Hôpital certification, $r_{\mathrm{even}}$ vs. $1/|G|$ comparison, and apparent $Z_{\mathrm{phot}}(\omega_L, N\to\infty)=0.2934$ audit to Theorem 2.
+   - Fixed sign typo inside an exploratory `task-134` snippet (`+ (1/e2 - 1/eps_inf)` vs. SymPy-verified `1/eps_inf - 1/e2`); verified `G_check` matches `arXiv:2105.13219v2` Eq. (137) identically.
+4. **Verification & packaging.** Built independent `verify.py` / `verify.sh` covering all five theorems with SymPy, 50-dps `mpmath`, `python-flint` Arb, and `scipy.integrate`, plus 16/16 independent tamper checks (`verify.py --tamper`). Verified double-run byte-identity, clean remote clone reproduction, `PYC_COUNT=0`, `LEAK_HITS=0`, balanced math delimiters, and HTTP 200 on all pinned GitHub URLs.
