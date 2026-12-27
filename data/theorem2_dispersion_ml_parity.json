@@ -2,10 +2,10 @@
   "sympy_checks": {
     "ml_enz_factorization_exact": true,
     "ml_tan_check_err_M200": "0.00101321",
-    "eq200_2105_13219_dim_typo_verified": true,
-    "eq111_2407_00430_factor2_series": "ep + ep**3/8",
-    "eq91_443_2407_00430_zeta1_eq_0": true,
-    "eq91_443_2407_00430_parity_wrong": true
+    "eq18_2105_13219_dim_typo_verified": true,
+    "eq6_2407_00430_factor2_series": "ep + ep**3/8",
+    "L91_L443_2407_00430_zeta1_eq_0": true,
+    "L91_L443_eqB6_2407_00430_shift_and_origin_verified": true
   },
   "sic_2nm_modes": {
     "n1": {
