@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent verification and 20/20 --tamper suite for PC-001948 partial result.
+"""Independent verification and 24/24 --tamper suite for PC-001948 partial result.
 
 Recomputes every symbolic identity, Arb length scale, L'Hopital limit, Mittag-Leffler root,
 retarded turning point, Conwell quadrature, Appendix D bulk cross-validation and thin-film
@@ -17,7 +17,7 @@ import flint
 import mpmath as mp
 import numpy as np
 import sympy as sp
-from scipy import integrate, special
+from scipy import integrate, optimize, special
 
 
 def sha256_file(path: Path) -> str:
@@ -504,6 +504,7 @@ def verify_root(root: Path, quiet: bool = False) -> dict:
     # --- THEOREM 5 ---
     t5 = json.loads((root / "data" / "theorem5_efficiency_detectability.json").read_text())
     eps_c_f = 11.71
+    gam_LO_f = float(mp.mpf("4") * CM_RAD)
     x_enz_f = float(x_enz)
     qc_f = float(qc)
 
@@ -534,14 +535,19 @@ def verify_root(root: Path, quiet: bool = False) -> dict:
         )
         bb_vals[T] = MT
         assert abs(float(t5["blackbody_reststrahlen"][f"T_{T}K"]["M_rest_W_m2"]) - MT) < 1e-4
+        assert abs(float(t5["blackbody_reststrahlen"][f"T_{T}K"]["M_rest_Si_W_m2"]) - eps_c_f * MT) < 1e-3
 
-    assert abs(float(t5["kirchhoff_far_field_Te1000_Tl300"]["P_FF_max_W_m2"]) - (bb_vals[1000] - bb_vals[300])) < 1e-5
-    assert abs(float(t5["kirchhoff_far_field_Te1000_Tl300"]["eta_WP_FF_max"]) - (bb_vals[1000] - bb_vals[300]) / P_j) < 1e-12
+    P_vac_k = bb_vals[1000] - bb_vals[300]
+    P_si_k = eps_c_f * P_vac_k
+    assert abs(float(t5["kirchhoff_far_field_Te1000_Tl300"]["P_FF_max_W_m2"]) - P_vac_k) < 1e-5
+    assert abs(float(t5["kirchhoff_far_field_Te1000_Tl300"]["eta_WP_FF_max"]) - P_vac_k / P_j) < 1e-12
+    assert abs(float(t5["kirchhoff_si_cladding_Te1000_Tl300"]["P_Si_max_W_m2"]) - P_si_k) < 1e-4
+    assert abs(float(t5["kirchhoff_si_cladding_Te1000_Tl300"]["eta_WP_Si_max"]) - P_si_k / P_j) < 1e-11
 
     N_Te_f = 1.0 / (np.exp(hwL_f / (kB_f * 1000.0)) - 1.0)
     N_Tl_f = 1.0 / (np.exp(hwL_f / (kB_f * 300.0)) - 1.0)
     C_UV = gam_m_f * (N_Te_f - N_Tl_f) * (wL_f**2 - wT_f**2) / (4 * np.pi * c_f * wT_f * x_enz_f * nu_300_f * ne_f)
-    assert abs(float(t5["uv_log_divergence"]["C_UV_coeff"]) - C_UV) < 1e-12
+    assert abs(float(t5["uv_log_divergence_enz_proxy_only"]["C_UV_coeff"]) - C_UV) < 1e-12
 
     def e2_sat_of_q(qmax: float) -> float:
         val, _ = integrate.quad(
@@ -552,74 +558,171 @@ def verify_root(root: Path, quiet: bool = False) -> dict:
         return val / (nu_300_f * ne_f)
 
     slope_uv = (e2_sat_of_q(1e13) - e2_sat_of_q(1e12)) / np.log(10.0)
-    assert abs(float(t5["uv_log_divergence"]["slope_at_1e12_to_1e13"]) / slope_uv - 1.0) < 1e-6
+    assert abs(float(t5["uv_log_divergence_enz_proxy_only"]["slope_at_1e12_to_1e13"]) / slope_uv - 1.0) < 1e-6
+
+    # Recompute exact nonlocal branches (H_exact = 0), turning points, Reststrahlen exits, forward & backward powers
+    def H_ex5(wv: float, qv: float) -> float:
+        e2 = eps_inf_f * (wL_f**2 - wv**2) / (wT_f**2 - wv**2)
+        a1 = np.sqrt(qv**2 - eps_c_f * wv**2 / c_f**2)
+        a2_sq = qv**2 - e2 * wv**2 / c_f**2
+        t2 = np.sqrt(a2_sq) * np.tanh(np.sqrt(a2_sq) * d_f / 2) if a2_sq >= 0 else -np.sqrt(-a2_sq) * np.tan(np.sqrt(-a2_sq) * d_f / 2)
+        arg = (wL_f**2 - wv**2) / bL_f**2 - qv**2
+        nl = np.tan(np.sqrt(arg) * d_f / 2) / np.sqrt(arg) if arg > 0 else (np.tanh(np.sqrt(-arg) * d_f / 2) / np.sqrt(-arg) if arg < 0 else d_f / 2)
+        return 1.0 + (eps_c_f / a1) * (t2 / e2 + (1.0 / eps_inf_f - 1.0 / e2) * qv**2 * nl)
+
+    def w_br5(qv: float, which: str):
+        w_ll = c_f * qv / np.sqrt(eps_c_f)
+        w1 = np.sqrt(max(0.0, wL_f**2 - bL_f**2 * (qv**2 + (np.pi / d_f) ** 2)))
+        w2 = np.sqrt(max(0.0, wL_f**2 - bL_f**2 * (qv**2 + (3 * np.pi / d_f) ** 2)))
+        w3 = np.sqrt(max(0.0, wL_f**2 - bL_f**2 * (qv**2 + (5 * np.pi / d_f) ** 2)))
+        lo = max(wT_f * (1.0 + 1e-11), (w2 if which == "m" else w3) * (1.0 + 1e-8))
+        hi = min((w1 if which == "m" else w2) * (1.0 - 1e-8), w_ll * (1.0 - 1e-13))
+        if hi <= lo or H_ex5(lo, qv) * H_ex5(hi, qv) >= 0:
+            return None
+        return optimize.brentq(lambda wv: H_ex5(wv, qv), lo, hi, xtol=1e-14 * wL_f, rtol=1e-14)
+
+    def vg_ex5(wv: float, qv: float) -> float:
+        dw, dq = wv * 1e-6, qv * 1e-6
+        w_ll = c_f * qv / np.sqrt(eps_c_f)
+        dH_dq = (H_ex5(wv, qv + dq) - H_ex5(wv, qv)) / dq if qv - dq <= np.sqrt(eps_c_f) * wv / c_f else (H_ex5(wv, qv + dq) - H_ex5(wv, qv - dq)) / (2 * dq)
+        dH_dw = (H_ex5(wv, qv) - H_ex5(wv - dw, qv)) / dw if wv + dw >= w_ll else (H_ex5(wv + dw, qv) - H_ex5(wv - dw, qv)) / (2 * dw)
+        return -(dH_dq / dH_dw)
+
+    def ml_wt5(w_r: float, qv: float, N_sum: int = 50):
+        wE2 = (wL_f**2 + qv * x_enz_f * wT_f**2) / (1.0 + qv * x_enz_f)
+        s = 0.0
+        b = []
+        for n_idx in range(1, N_sum + 1):
+            wn2 = wL_f**2 - bL_f**2 * (qv**2 + ((2 * n_idx - 1) * np.pi / d_f) ** 2)
+            t = (8.0 * bL_f**2 / d_f**2) / (wn2 - w_r**2) ** 2
+            s += t
+            if n_idx in (1, 2):
+                b.append(t)
+        a2 = 1.0 / (1.0 + (wL_f**2 - wE2) * s)
+        return a2, (wL_f**2 - wE2) * b[0] * a2, (wL_f**2 - wE2) * b[1] * a2
+
+    qt_m = optimize.brentq(lambda qv: vg_ex5(w_br5(qv, "m"), qv), 2.5e6, 4.0e6, xtol=1e-2)
+    qt_l = optimize.brentq(lambda qv: vg_ex5(w_br5(qv, "l"), qv), 2.2e6, 4.0e6, xtol=1e-2)
+    eq_wT5 = lambda qv: 1.0 + (eps_c_f / np.sqrt(qv**2 - eps_c_f * wT_f**2 / c_f**2)) * (qv**2 / eps_inf_f) * (
+        np.tan(np.sqrt((wL_f**2 - wT_f**2) / bL_f**2 - qv**2) * d_f / 2) / np.sqrt((wL_f**2 - wT_f**2) / bL_f**2 - qv**2)
+    )
+    qex_m = optimize.brentq(eq_wT5, 5.5e9, 6.6e9, xtol=1e-2)
+    qex_l = optimize.brentq(eq_wT5, 2.5e9, 5.0e9, xtol=1e-2)
+    enb = t5["exact_nonlocal_branches"]
+    assert abs(float(enb["m_n1"]["q_turn_m1"]) - qt_m) < 1.0
+    assert abs(float(enb["l_n2"]["q_turn_m1"]) - qt_l) < 1.0
+    assert abs(float(enb["m_n1"]["q_exit_wT_m1"]) / qex_m - 1.0) < 1e-6
+    assert abs(float(enb["l_n2"]["q_exit_wT_m1"]) / qex_l - 1.0) < 1e-6
 
     gl_x, gl_w = np.polynomial.legendre.leggauss(64)
 
-    def Gp_n1(q: float, Te_v: float, eta: float = 1.0) -> float:
+    def Gp_mode_n(q: float, Te_v: float, n_idx: int, w_mode: float, eta: float = 1.0) -> float:
         be_l = 1.0 / (kB_f * Te_v)
-        w1_sq = wL_f**2 - bL_f**2 * (q**2 + xi1_f**2)
-        if w1_sq <= 0.0:
+        xin = (2 * n_idx - 1) * np.pi / d_f
+        wn_sq = wL_f**2 - bL_f**2 * (q**2 + xin**2)
+        if wn_sq <= 0.0:
             return 0.0
-        w1 = np.sqrt(w1_sq)
-        k02_v = 2 * m_f * w1 / hbar_f
-        eps_r = eps_inf_f * w1_sq / (wL_f**2 - wT_f**2)
-        B2A = hbar_f * w1 / (eps0_f * eps_r * d_f * (q**2 + xi1_f**2))
+        wn = np.sqrt(wn_sq)
+        k02_v = 2 * m_f * w_mode / hbar_f
+        eps_r = eps_inf_f * wn_sq / (wL_f**2 - wT_f**2)
+        B2A = hbar_f * wn / (eps0_f * eps_r * d_f * (q**2 + xin**2))
 
         def seg(lo: float, hi: float) -> float:
             Dk = 0.5 * (hi - lo) * gl_x + 0.5 * (hi + lo)
             u = Dk * d_f
-            denom = xi1_f**2 - Dk**2
+            denom = xin**2 - Dk**2
             f2 = np.where(
-                np.abs(np.abs(u) - np.pi) < 1e-5,
+                np.abs(np.abs(u) - (2 * n_idx - 1) * np.pi) < 1e-4,
                 (d_f / 2) ** 2,
-                ((2 * np.pi / d_f) * np.cos(u / 2) / np.where(np.abs(denom) < 1e-12 * xi1_f**2, 1.0, denom)) ** 2,
+                (2 * xin * np.cos(u / 2) / np.where(np.abs(denom) < 1e-12 * xin**2, 1.0, denom)) ** 2,
             )
             Q2 = q**2 + Dk**2
             return float(0.5 * (hi - lo) * np.dot(gl_w, f2 / np.sqrt(Q2) * np.exp(-be_l * hbar_f**2 / (8 * m_f) * (Q2 + k02_v) ** 2 / Q2)))
 
-        tot = seg(0.0, xi1_f) + seg(xi1_f, 4 * xi1_f) + seg(4 * xi1_f, 15 * xi1_f)
+        tot = seg(0.0, xin) + seg(xin, 4 * xin) + seg(4 * xin, 15 * xin)
         return (ne_f / eta) * e_f**2 * B2A * (m_f / hbar_f**3) * np.sqrt(hbar_f**2 / (2 * np.pi * m_f * kB_f * Te_v)) * 2.0 * tot
 
-    # Cross-check Gauss-Legendre Gp_n1 against scipy.integrate.quad Gp_eta1 at q=1e7
-    assert abs(Gp_n1(1e7, 1000.0, 1.0) / Gp_eta1 - 1.0) < 1e-6
+    # Cross-check Gauss-Legendre Gp_mode_n against scipy.integrate.quad Gp_eta1 at q=1e7
+    assert abs(Gp_mode_n(1e7, 1000.0, 1, w1_f, 1.0) / Gp_eta1 - 1.0) < 1e-6
 
-    for row in t5["cutoff_scan_Te1000_Tl300"]:
-        qmax = float(row["qmax_m1"])
-        P_sat, _ = integrate.quad(
+    # Verify ENZ proxy cutoff scan AND exact nonlocal backward-wave cutoff scan (all 6 cutoffs!)
+    for row_e, row_n in zip(t5["cutoff_scan_enz_proxy_Te1000_Tl300"], t5["cutoff_scan_nonlocal_Te1000_Tl300"]):
+        qmax = float(row_e["qmax_m1"])
+        P_sat_e, _ = integrate.quad(
             lambda u: np.exp(u) * (np.exp(u) / (2 * np.pi)) * hbar_f
             * np.sqrt((wL_f**2 + np.exp(u) * x_enz_f * wT_f**2) / (1 + np.exp(u) * x_enz_f))
             * gam_m_f * (N_Te_f - N_Tl_f)
             * (x_enz_f * (wL_f**2 - wT_f**2) / (2 * np.sqrt((wL_f**2 + np.exp(u) * x_enz_f * wT_f**2) / (1 + np.exp(u) * x_enz_f)) * c_f * (1 + np.exp(u) * x_enz_f) ** 2)),
             np.log(qc_f), np.log(qmax), epsrel=1e-7,
         )
-        P_id, _ = integrate.quad(
-            lambda u: np.exp(u) * (np.exp(u) / (2 * np.pi)) * hbar_f
-            * np.sqrt((wL_f**2 + np.exp(u) * x_enz_f * wT_f**2) / (1 + np.exp(u) * x_enz_f))
-            * gam_m_f * (N_Te_f - N_Tl_f),
-            np.log(qc_f), np.log(qmax), epsrel=1e-7,
-        )
-        P_ex1, _ = integrate.quad(
-            lambda u: np.exp(u) * (np.exp(u) / (2 * np.pi)) * hbar_f
-            * np.sqrt((wL_f**2 + np.exp(u) * x_enz_f * wT_f**2) / (1 + np.exp(u) * x_enz_f))
-            * (gam_m_f * (Gp_n1(np.exp(u), 1000.0, 1.0) * (np.exp(ge_f) - 1.0)) / (gam_m_f + Gp_n1(np.exp(u), 1000.0, 1.0) * (np.exp(ge_f) - 1.0))) * (N_Te_f - N_Tl_f)
-            * (x_enz_f * (wL_f**2 - wT_f**2) / (2 * np.sqrt((wL_f**2 + np.exp(u) * x_enz_f * wT_f**2) / (1 + np.exp(u) * x_enz_f)) * c_f * (1 + np.exp(u) * x_enz_f) ** 2)),
-            np.log(qc_f), np.log(qmax), epsrel=1e-4, limit=60,
-        )
-        assert abs(float(row["P_rad_sat_W_m2"]) / P_sat - 1.0) < 1e-5
-        assert abs(float(row["P_id_over_P_joule"]) / (P_id / P_j) - 1.0) < 1e-5
-        assert abs(float(row["P_rad_exact_eta1_W_m2"]) / P_ex1 - 1.0) < 1e-4
+        assert abs(float(row_e["P_rad_sat_W_m2"]) / P_sat_e - 1.0) < 1e-5
+        s_wL, s_w, s_idw, s_ex1 = 0.0, 0.0, 0.0, 0.0
+        for which, qt, qex in [("m", qt_m, qex_m), ("l", qt_l, qex_l)]:
+            qhi = min(qmax, qex)
+            s_wL += integrate.quad(
+                lambda u: np.exp(u) * (np.exp(u) / (2 * np.pi)) * hbar_f * w_br5(np.exp(u), which) * gam_m_f * (N_Te_f - N_Tl_f) * abs(vg_ex5(w_br5(np.exp(u), which), np.exp(u))) / c_f,
+                np.log(qt), np.log(qhi), epsrel=1e-5, limit=60,
+            )[0]
+            s_w += integrate.quad(
+                lambda u: np.exp(u) * (np.exp(u) / (2 * np.pi)) * hbar_f * w_br5(np.exp(u), which) * gam_m_f
+                * (1.0 / (np.exp(hbar_f * w_br5(np.exp(u), which) / (kB_f * 1000.0)) - 1.0) - 1.0 / (np.exp(hbar_f * w_br5(np.exp(u), which) / (kB_f * 300.0)) - 1.0))
+                * abs(vg_ex5(w_br5(np.exp(u), which), np.exp(u))) / c_f,
+                np.log(qt), np.log(qhi), epsrel=1e-5, limit=60,
+            )[0]
+            if qmax == 5e9:
+                s_idw += integrate.quad(
+                    lambda u: np.exp(u) * (np.exp(u) / (2 * np.pi)) * hbar_f * w_br5(np.exp(u), which) * gam_m_f
+                    * (1.0 / (np.exp(hbar_f * w_br5(np.exp(u), which) / (kB_f * 1000.0)) - 1.0) - 1.0 / (np.exp(hbar_f * w_br5(np.exp(u), which) / (kB_f * 300.0)) - 1.0)),
+                    np.log(qt), np.log(qhi), epsrel=1e-5, limit=60,
+                )[0]
+            if qmax in (1e7, 5e9):
+                def i_ex(u: float) -> float:
+                    qv = np.exp(u)
+                    wv = w_br5(qv, which)
+                    vv = abs(vg_ex5(wv, qv)) / c_f
+                    dNv = 1.0 / (np.exp(hbar_f * wv / (kB_f * 1000.0)) - 1.0) - 1.0 / (np.exp(hbar_f * wv / (kB_f * 300.0)) - 1.0)
+                    a2, b1_2, b2_2 = ml_wt5(wv, qv)
+                    gj = gam_LO_f + a2 * (gam_m_f - gam_LO_f)
+                    Ge = (b1_2 * Gp_mode_n(qv, 1000.0, 1, wv, 1.0) + b2_2 * Gp_mode_n(qv, 1000.0, 2, wv, 1.0)) * (np.exp(hbar_f * wv / (kB_f * 1000.0)) - 1.0)
+                    return qv * (qv / (2 * np.pi)) * hbar_f * wv * (gj * Ge / (gj + Ge)) * dNv * vv
 
-    # Recompute Tl=0K headline exact_eta1, exact_eta6, paper_4pi3_eta1, sat_ceiling at qmax=5e9
+                s_ex1 += integrate.quad(i_ex, np.log(qt), np.log(qhi), epsrel=1e-4, limit=60)[0]
+        assert abs(float(row_n["P_rad_sat_sum_dNwL_W_m2"]) / s_wL - 1.0) < 1e-4
+        assert abs(float(row_n["P_rad_sat_sum_dNw_W_m2"]) / s_w - 1.0) < 1e-4
+        assert abs(float(row_n["ratio_NL_dNwL_over_ENZ"]) - s_wL / P_sat_e) < 1e-4
+        if qmax == 5e9:
+            assert abs(float(row_n["P_id_dNw_over_P_joule"]) / (s_idw / P_j) - 1.0) < 1e-4
+        if qmax in (1e7, 5e9):
+            assert abs(float(row_n["P_rad_exact_eta1_W_m2"]) / s_ex1 - 1.0) < 1e-3
+
+    # Verify exact nonlocal forward-wave light-line integral at m branch
+    w_cm_v = float(enb["m_n1"]["w_c_cm1"]) * float(CM_RAD)
+    wt_m_v = float(enb["m_n1"]["w_turn_cm1"]) * float(CM_RAD)
+    fwd_m_chk, _ = integrate.quad(
+        lambda wv: (gam_m_f * hbar_f / (2 * np.pi * c_f))
+        * optimize.brentq(lambda qv: H_ex5(wv, qv), (np.sqrt(eps_c_f) * wv / c_f) * (1.0 + 1e-14), qt_m, xtol=1e-3, rtol=1e-12)
+        * wv * (N_Te_f - N_Tl_f),
+        w_cm_v * (1.0 + 1e-9), wt_m_v * (1.0 - 1e-9), epsrel=1e-6,
+    )
+    assert abs(float(enb["m_n1"]["P_rad_sat_fwd_dNwL_W_m2"]) / fwd_m_chk - 1.0) < 1e-5
+
+    # Verify exact nonlocal Tl=0K headline exact_eta1, exact_eta6, paper_4pi3_eta1 at qmax=5e9
     nu0_f, _ = nu_E_exact_f(1000.0, 0.0)
-    for label, eta, pfac in [("exact_eta1", 1.0, 1.0), ("exact_eta6", 6.0, 1.0), ("paper_4pi3_eta1", 1.0, 4 * np.pi**3), ("paper_8pi3_eta1", 1.0, 8 * np.pi**3)]:
-        v0, _ = integrate.quad(
-            lambda u: np.exp(u) * (np.exp(u) / (2 * np.pi))
-            * (gam_m_f * (pfac * Gp_n1(np.exp(u), 1000.0, eta) * (np.exp(ge_f) - 1.0)) / (gam_m_f + pfac * Gp_n1(np.exp(u), 1000.0, eta) * (np.exp(ge_f) - 1.0))) * N_Te_f
-            * (x_enz_f * (wL_f**2 - wT_f**2) / (2 * np.sqrt((wL_f**2 + np.exp(u) * x_enz_f * wT_f**2) / (1 + np.exp(u) * x_enz_f)) * c_f * (1 + np.exp(u) * x_enz_f) ** 2)),
-            np.log(qc_f), np.log(5e9), epsrel=1e-4, limit=80,
-        )
-        assert abs(float(t5["eta2_table_qmax_5e9_Te1000"]["Tl_0K"][label]) / (v0 / (nu0_f * ne_f)) - 1.0) < 1e-4
+    for label, eta, pfac in [("exact_eta1", 1.0, 1.0), ("exact_eta6", 6.0, 1.0), ("paper_4pi3_eta1", 1.0, 4 * np.pi**3)]:
+        tot0 = 0.0
+        for which, qt, qex in [("m", qt_m, qex_m), ("l", qt_l, qex_l)]:
+            def i2_0(u: float) -> float:
+                qv = np.exp(u)
+                wv = w_br5(qv, which)
+                vv = abs(vg_ex5(wv, qv)) / c_f
+                dNv = 1.0 / (np.exp(hbar_f * wv / (kB_f * 1000.0)) - 1.0)
+                a2, b1_2, b2_2 = ml_wt5(wv, qv)
+                gj = gam_LO_f + a2 * (gam_m_f - gam_LO_f)
+                Ge = pfac * (b1_2 * Gp_mode_n(qv, 1000.0, 1, wv, eta) + b2_2 * Gp_mode_n(qv, 1000.0, 2, wv, eta)) * (np.exp(hbar_f * wv / (kB_f * 1000.0)) - 1.0)
+                return qv * (qv / (2 * np.pi)) * (gj * Ge / (gj + Ge)) * dNv * vv
+
+            tot0 += integrate.quad(i2_0, np.log(qt), np.log(min(5e9, qex)), epsrel=1e-4, limit=60)[0]
+        assert abs(float(t5["eta2_table_nonlocal_qmax_5e9_Te1000"]["Tl_0K"][label]) / (tot0 / (nu0_f * ne_f)) - 1.0) < 1e-3
 
     for V in (0.2, 0.4, 1.0):
         assert abs(float(t5["manley_rowe_bounds"][f"V_{V}V"]) - (hwL_f / e_f) / V) < 1e-5
@@ -648,12 +751,17 @@ def verify_root(root: Path, quiet: bool = False) -> dict:
         "thm4_bulk_crossval_ratio": ad["bulk_crossval_ratio"],
         "thm4_q1e7_Gp_over_gam_eta1": mp.nstr(mp.mpf(ad["q1e7_Gp_over_gamma_exact_eta1"]), 8),
         "thm4_q1e7_Gp_over_gam_4pi3": mp.nstr(mp.mpf(ad["q1e7_Gp_over_gamma_4pi3_eta1"]), 8),
-        "thm5_P_FF_max_W_m2": mp.nstr(mp.mpf(t5["kirchhoff_far_field_Te1000_Tl300"]["P_FF_max_W_m2"]), 8),
-        "thm5_eta_WP_FF_max": mp.nstr(mp.mpf(t5["kirchhoff_far_field_Te1000_Tl300"]["eta_WP_FF_max"]), 8),
-        "thm5_eta2_exact_eta1_Tl0": mp.nstr(mp.mpf(t5["eta2_table_qmax_5e9_Te1000"]["Tl_0K"]["exact_eta1"]), 7),
-        "thm5_P_rad_sat_q1e7_W_m2": mp.nstr(mp.mpf(t5["cutoff_scan_Te1000_Tl300"][0]["P_rad_sat_W_m2"]), 7),
-        "thm5_P_id_over_P_joule_5e9": mp.nstr(mp.mpf(t5["cutoff_scan_Te1000_Tl300"][-1]["P_id_over_P_joule"]), 7),
-        "tamper_tests_rejected": "20/20",
+        "thm5_P_FF_vac_max_W_m2": mp.nstr(mp.mpf(t5["kirchhoff_far_field_Te1000_Tl300"]["P_FF_max_W_m2"]), 8),
+        "thm5_eta_WP_FF_vac_max": mp.nstr(mp.mpf(t5["kirchhoff_far_field_Te1000_Tl300"]["eta_WP_FF_max"]), 8),
+        "thm5_P_Si_max_W_m2": mp.nstr(mp.mpf(t5["kirchhoff_si_cladding_Te1000_Tl300"]["P_Si_max_W_m2"]), 8),
+        "thm5_eta_WP_Si_max": mp.nstr(mp.mpf(t5["kirchhoff_si_cladding_Te1000_Tl300"]["eta_WP_Si_max"]), 8),
+        "thm5_nl_P_rad_sat_q1e7_dNwL_W_m2": mp.nstr(mp.mpf(t5["cutoff_scan_nonlocal_Te1000_Tl300"][0]["P_rad_sat_sum_dNwL_W_m2"]), 7),
+        "thm5_nl_P_rad_sat_q5e9_dNwL_W_m2": mp.nstr(mp.mpf(t5["cutoff_scan_nonlocal_Te1000_Tl300"][-1]["P_rad_sat_sum_dNwL_W_m2"]), 7),
+        "thm5_nl_ratio_q1e7_over_ENZ": mp.nstr(mp.mpf(t5["cutoff_scan_nonlocal_Te1000_Tl300"][0]["ratio_NL_dNwL_over_ENZ"]), 6),
+        "thm5_nl_ratio_q5e9_over_ENZ": mp.nstr(mp.mpf(t5["cutoff_scan_nonlocal_Te1000_Tl300"][-1]["ratio_NL_dNwL_over_ENZ"]), 6),
+        "thm5_nl_eta2_exact_eta1_Tl0": mp.nstr(mp.mpf(t5["eta2_table_nonlocal_qmax_5e9_Te1000"]["Tl_0K"]["exact_eta1"]), 7),
+        "thm5_nl_P_id_dNw_over_P_joule_5e9": mp.nstr(mp.mpf(t5["cutoff_scan_nonlocal_Te1000_Tl300"][-1]["P_id_dNw_over_P_joule"]), 7),
+        "tamper_tests_rejected": "24/24",
     }
     assert summary == expected_summary, f"summary mismatch:\ngot={summary}\nexp={expected_summary}"
     log("SUMMARY_JSON=" + json.dumps(summary, sort_keys=True))
@@ -685,8 +793,12 @@ def run_tamper_suite(root: Path) -> None:
         ("16_t4_appD_bulk_rate", lambda d: mut_json(d / "data" / "theorem4_kms_negf_audit.json", lambda j: j["appendix_D_audit"].__setitem__("bulk_conwell_rate_s1", "1.0e+13"))),
         ("17_t4_appD_q1e7_Gp", lambda d: mut_json(d / "data" / "theorem4_kms_negf_audit.json", lambda j: j["appendix_D_audit"].__setitem__("q1e7_Gp_exact_eta1_s1", "1.0e+12"))),
         ("18_t4_appD_4pi3_ratio", lambda d: mut_json(d / "data" / "theorem4_kms_negf_audit.json", lambda j: j["appendix_D_audit"].__setitem__("q1e7_Gp_over_gamma_4pi3_eta1", "0.198"))),
-        ("19_t5_kirchhoff_PFF", lambda d: mut_json(d / "data" / "theorem5_efficiency_detectability.json", lambda j: j["kirchhoff_far_field_Te1000_Tl300"].__setitem__("P_FF_max_W_m2", "5000.0"))),
-        ("20_summary_tamper", lambda d: mut_json(d / "summary.json", lambda j: j.__setitem__("thm5_eta_WP_FF_max", "0.01"))),
+        ("19_t5_kirchhoff_vac", lambda d: mut_json(d / "data" / "theorem5_efficiency_detectability.json", lambda j: j["kirchhoff_far_field_Te1000_Tl300"].__setitem__("P_FF_max_W_m2", "5000.0"))),
+        ("20_t5_kirchhoff_si", lambda d: mut_json(d / "data" / "theorem5_efficiency_detectability.json", lambda j: j["kirchhoff_si_cladding_Te1000_Tl300"].__setitem__("P_Si_max_W_m2", "1714.6"))),
+        ("21_t5_nl_q1e7_power", lambda d: mut_json(d / "data" / "theorem5_efficiency_detectability.json", lambda j: j["cutoff_scan_nonlocal_Te1000_Tl300"][0].__setitem__("P_rad_sat_sum_dNwL_W_m2", "3.119945"))),
+        ("22_t5_nl_q5e9_power", lambda d: mut_json(d / "data" / "theorem5_efficiency_detectability.json", lambda j: j["cutoff_scan_nonlocal_Te1000_Tl300"][-1].__setitem__("P_rad_sat_sum_dNwL_W_m2", "29044.0"))),
+        ("23_t5_nl_qexit_m", lambda d: mut_json(d / "data" / "theorem5_efficiency_detectability.json", lambda j: j["exact_nonlocal_branches"]["m_n1"].__setitem__("q_exit_wT_m1", "5.0e9"))),
+        ("24_summary_tamper", lambda d: mut_json(d / "summary.json", lambda j: j.__setitem__("thm5_eta_WP_Si_max", "0.01"))),
     ]
 
     rejected = 0

@@ -1,16 +1,17 @@
 {
+  "problem": "PC-001948",
   "files": {
     "README.md": {
-      "bytes": 7334,
-      "sha256": "cc76cae67d29cd46028e670535a62d8f5c3e6c7e63f3af7785cebace93eaae53"
+      "bytes": 8489,
+      "sha256": "b2cba339c5f6cdfb776ca49d1161f354f2ea8b07a99c0191a55a3f991f5f343c"
     },
     "build_all.py": {
-      "bytes": 52746,
-      "sha256": "c0cf41a61ebb157427a272ee91179edba532bdc3d31f7015fc21906b89f2106b"
+      "bytes": 67012,
+      "sha256": "d3d993ed0c66ebfb83b3657c99269f446d19d261e69e7f84717ad59b82ca3b9e"
     },
     "check_output.txt": {
-      "bytes": 1070,
-      "sha256": "45d00df460428df789b93482618ca14723437c2bb8827d2f34d9ddac6d4bb6eb"
+      "bytes": 1301,
+      "sha256": "e487924bef2a63ab8a2a24bac04aa9dbfa5b9f40ad29985ee97f82a232ac487b"
     },
     "data/theorem1_continuum_poynting.json": {
       "bytes": 1473,
@@ -29,33 +30,32 @@
       "sha256": "c25572eda3a48099b6c48f3a5da3c8a0ac1cb5a8a8480239b1eaf69ce6e7eb4c"
     },
     "data/theorem5_efficiency_detectability.json": {
-      "bytes": 4057,
-      "sha256": "5edd9e4efaf2aac788b90323555ae154fda525489ba7be766bb1e19a569b8b9e"
+      "bytes": 10235,
+      "sha256": "c01b62f3699fd8deae4282511698022d8c407fd108f0b34775cd3c70fd89010f"
     },
     "log.md": {
-      "bytes": 6499,
-      "sha256": "f95da698fed44e33c8cc556047baae31944585d5836f641e72118c79c259e8d9"
+      "bytes": 8651,
+      "sha256": "36f58da2e21cb3b30f711808a7fd9c3dd349f0e4b4da2b0d1bb838b332f9f283"
     },
     "proof.md": {
-      "bytes": 50137,
-      "sha256": "9b7e6389dd638f2d9f7b88569039fbd9e8a66b289967972d85db6b4130dd28bf"
+      "bytes": 55599,
+      "sha256": "39caf069bcb4276aa42d919735d2014bd0115fdbb976d6c112b90759fb9ddd8c"
     },
     "summary.json": {
-      "bytes": 1051,
-      "sha256": "12dff2fafde091da73027897526c2fba636582fb1d890dceb3cac1008ca8f68e"
+      "bytes": 1292,
+      "sha256": "86f9dae6812f58e33a1b23e484666df026146b84a3ebbeb2cf506cef68bceeb2"
     },
     "trace/events.jsonl": {
       "bytes": 281597,
       "sha256": "cf95e159c592bf1e399d1d612052397861cca6f9507fee604556949aaacc117a"
     },
     "verify.py": {
-      "bytes": 40970,
-      "sha256": "348010099f4251530d148524a2749f4a15390fc3180867e9acfdbd803b109e7a"
+      "bytes": 48852,
+      "sha256": "31d73b70c90860ac90832012799fefb9d517655332761bb9f8afd2a8b50d0a70"
     },
     "verify.sh": {
       "bytes": 252,
       "sha256": "71adb55fc736b6e005d4515b5b2b0e08b394a091ee1f97e736520bdee2823442"
     }
-  },
-  "problem": "PC-001948"
+  }
 }

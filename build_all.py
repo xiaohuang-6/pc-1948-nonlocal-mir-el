@@ -12,7 +12,7 @@ import flint
 import mpmath as mp
 import numpy as np
 import sympy as sp
-from scipy import integrate, special
+from scipy import integrate, optimize, special
 
 flint.ctx.dps = 60
 mp.mp.dps = 60
@@ -817,7 +817,7 @@ def build_theorem4() -> dict:
 
 
 def build_theorem5() -> dict:
-    """Theorem 5: Efficiency, UV log divergence, Kirchhoff far-field bound, and detectability."""
+    """Theorem 5: Exact nonlocal branch efficiency, ENZ proxy audit, Kirchhoff (vac & Si), & detectability."""
     c_f = float(C_MP)
     hbar_f = float(HBAR_MP)
     e_f = float(E_MP)
@@ -828,6 +828,7 @@ def build_theorem5() -> dict:
     wT_f = float(mp.mpf("796") * CM_TO_RAD)
     wL_f = float(mp.mpf("973") * CM_TO_RAD)
     gam_m_f = float(mp.mpf("2") * CM_TO_RAD)
+    gam_LO_f = float(mp.mpf("4") * CM_TO_RAD)
     eps_inf_f = 6.52
     eps_st_f = eps_inf_f * (wL_f / wT_f) ** 2
     eps_c_f = 11.71
@@ -835,8 +836,7 @@ def build_theorem5() -> dict:
     d_f = 2e-9
     x_enz = d_f * eps_c_f / (2 * eps_inf_f)
     hwL_f = hbar_f * wL_f
-    qc = np.sqrt(eps_c_f) * wL_f / c_f
-    xi1_f = np.pi / d_f
+    qc_enz = np.sqrt(eps_c_f) * wL_f / c_f
     eEF_f = m_f * e_f**2 * hwL_f / (4 * np.pi * hbar_f**2 * eps0_f) * (1 / eps_inf_f - 1 / eps_st_f)
 
     def nu_E_exact(Te_v: float, Tl_v: float):
@@ -856,6 +856,7 @@ def build_theorem5() -> dict:
             E = (eEF_f / e_f) * np.sqrt((2 * NL**2 * ge**2 / (3 * np.pi)) * np.exp(ge) * (eg - 1) * special.k0(ge / 2) * br)
         return nu, E
 
+    # Reststrahlen blackbody exitance for BOTH vacuum/air (n=1) and Si cladding (n_Si^2 = eps_c = 11.71)
     bb = {}
     for T in [300, 600, 1000, 4000]:
         M, _ = integrate.quad(
@@ -863,97 +864,267 @@ def build_theorem5() -> dict:
             wT_f, wL_f, epsrel=1e-12,
         )
         M_sb = (np.pi**2 * kB_f**4 / (60 * hbar_f**3 * c_f**2)) * T**4
+        M_si = eps_c_f * M
         bb[f"T_{T}K"] = {
             "M_rest_W_m2": f"{M:.10e}",
             "M_rest_uW_mm2": f"{M:.6f}",
             "frac_of_SB": f"{M / M_sb:.10e}",
+            "M_rest_Si_W_m2": f"{M_si:.10e}",
+            "M_rest_Si_uW_mm2": f"{M_si:.6f}",
         }
+
+    # Exact nonlocal symmetric TM dispersion H_exact(w, q) = 0 for 2 nm 3C-SiC/Si (Theorem 2)
+    def H_exact(w: float, q: float) -> float:
+        e2 = eps_inf_f * (wL_f**2 - w**2) / (wT_f**2 - w**2)
+        a1 = np.sqrt(q**2 - eps_c_f * w**2 / c_f**2)
+        a2_sq = q**2 - e2 * w**2 / c_f**2
+        t2 = np.sqrt(a2_sq) * np.tanh(np.sqrt(a2_sq) * d_f / 2) if a2_sq >= 0 else -np.sqrt(-a2_sq) * np.tan(np.sqrt(-a2_sq) * d_f / 2)
+        arg = (wL_f**2 - w**2) / bL_f**2 - q**2
+        if arg > 0:
+            xi = np.sqrt(arg)
+            nl = np.tan(xi * d_f / 2) / xi
+        elif arg < 0:
+            xi = np.sqrt(-arg)
+            nl = np.tanh(xi * d_f / 2) / xi
+        else:
+            nl = d_f / 2
+        return 1.0 + (eps_c_f / a1) * (t2 / e2 + (1.0 / eps_inf_f - 1.0 / e2) * q**2 * nl)
+
+    def Y_ll(w: float) -> float:
+        q = np.sqrt(eps_c_f) * w / c_f
+        e2 = eps_inf_f * (wL_f**2 - w**2) / (wT_f**2 - w**2)
+        a2_sq = q**2 - e2 * w**2 / c_f**2
+        t2 = np.sqrt(a2_sq) * np.tanh(np.sqrt(a2_sq) * d_f / 2) if a2_sq >= 0 else -np.sqrt(-a2_sq) * np.tan(np.sqrt(-a2_sq) * d_f / 2)
+        arg = (wL_f**2 - w**2) / bL_f**2 - q**2
+        nl = np.tan(np.sqrt(arg) * d_f / 2) / np.sqrt(arg) if arg > 0 else np.tanh(np.sqrt(-arg) * d_f / 2) / np.sqrt(-arg)
+        return t2 / e2 + (1.0 / eps_inf_f - 1.0 / e2) * q**2 * nl
+
+    def w_branch(q: float, which: str):
+        w_ll = c_f * q / np.sqrt(eps_c_f)
+        w1 = np.sqrt(max(0.0, wL_f**2 - bL_f**2 * (q**2 + (np.pi / d_f) ** 2)))
+        w2 = np.sqrt(max(0.0, wL_f**2 - bL_f**2 * (q**2 + (3 * np.pi / d_f) ** 2)))
+        w3 = np.sqrt(max(0.0, wL_f**2 - bL_f**2 * (q**2 + (5 * np.pi / d_f) ** 2)))
+        lo = max(wT_f * (1.0 + 1e-11), (w2 if which == "m" else w3) * (1.0 + 1e-8))
+        hi = min((w1 if which == "m" else w2) * (1.0 - 1e-8), w_ll * (1.0 - 1e-13))
+        if hi <= lo:
+            return None
+        if H_exact(lo, q) * H_exact(hi, q) < 0:
+            return optimize.brentq(lambda w: H_exact(w, q), lo, hi, xtol=1e-14 * wL_f, rtol=1e-14)
+        return None
+
+    def vg_exact(w: float, q: float) -> float:
+        dw, dq = w * 1e-6, q * 1e-6
+        w_ll = c_f * q / np.sqrt(eps_c_f)
+        dH_dq = (H_exact(w, q + dq) - H_exact(w, q)) / dq if q - dq <= np.sqrt(eps_c_f) * w / c_f else (H_exact(w, q + dq) - H_exact(w, q - dq)) / (2 * dq)
+        dH_dw = (H_exact(w, q) - H_exact(w - dw, q)) / dw if w + dw >= w_ll else (H_exact(w + dw, q) - H_exact(w - dw, q)) / (2 * dw)
+        return -(dH_dq / dH_dw)
+
+    def ml_weights(w_r: float, q: float, N_sum: int = 50):
+        wE2 = (wL_f**2 + q * x_enz * wT_f**2) / (1.0 + q * x_enz)
+        s = 0.0
+        b = []
+        for n_idx in range(1, N_sum + 1):
+            wn2 = wL_f**2 - bL_f**2 * (q**2 + ((2 * n_idx - 1) * np.pi / d_f) ** 2)
+            t = (8.0 * bL_f**2 / d_f**2) / (wn2 - w_r**2) ** 2
+            s += t
+            if n_idx in (1, 2):
+                b.append(t)
+        den = 1.0 + (wL_f**2 - wE2) * s
+        a2 = 1.0 / den
+        return a2, (wL_f**2 - wE2) * b[0] * a2, (wL_f**2 - wE2) * b[1] * a2
+
+    # Exact branch endpoints: light-line emergence, turning point, and Reststrahlen exit (w = w_T)
+    w_cm = optimize.brentq(Y_ll, float(mp.mpf("900") * CM_TO_RAD), float(mp.mpf("940") * CM_TO_RAD), xtol=1e-13 * wL_f)
+    q_cm = np.sqrt(eps_c_f) * w_cm / c_f
+    w_cl = wT_f
+    q_cl = np.sqrt(eps_c_f) * w_cl / c_f
+    q_turn_m = optimize.brentq(lambda q: vg_exact(w_branch(q, "m"), q), 2.5e6, 4.0e6, xtol=1e-2)
+    q_turn_l = optimize.brentq(lambda q: vg_exact(w_branch(q, "l"), q), 2.2e6, 4.0e6, xtol=1e-2)
+    w_turn_m = w_branch(q_turn_m, "m")
+    w_turn_l = w_branch(q_turn_l, "l")
+
+    def eq_wT(q: float) -> float:
+        arg = (wL_f**2 - wT_f**2) / bL_f**2 - q**2
+        nl = np.tan(np.sqrt(arg) * d_f / 2) / np.sqrt(arg) if arg > 0 else np.tanh(np.sqrt(-arg) * d_f / 2) / np.sqrt(-arg)
+        return 1.0 + (eps_c_f / np.sqrt(q**2 - eps_c_f * wT_f**2 / c_f**2)) * (q**2 / eps_inf_f) * nl
+
+    q_1T = np.sqrt((wL_f**2 - wT_f**2) / bL_f**2 - (np.pi / d_f) ** 2)
+    q_2T = np.sqrt((wL_f**2 - wT_f**2) / bL_f**2 - (3 * np.pi / d_f) ** 2)
+    q_exit_m = optimize.brentq(eq_wT, q_2T * 1.01, q_1T * 0.999999, xtol=1e-2)
+    q_exit_l = optimize.brentq(eq_wT, 1e9, q_2T * 0.999999, xtol=1e-2)
 
     gl_x, gl_w = np.polynomial.legendre.leggauss(64)
 
-    def Gp_n1(q: float, Te_v: float, eta: float = 1.0) -> float:
+    def Gp_mode_n(q: float, Te_v: float, n_idx: int, w_mode: float, eta: float = 1.0) -> float:
         be_v = 1.0 / (kB_f * Te_v)
-        w1_sq = wL_f**2 - bL_f**2 * (q**2 + xi1_f**2)
-        if w1_sq <= 0.0:
+        xin = (2 * n_idx - 1) * np.pi / d_f
+        wn_sq = wL_f**2 - bL_f**2 * (q**2 + xin**2)
+        if wn_sq <= 0.0:
             return 0.0
-        w1 = np.sqrt(w1_sq)
-        k02_v = 2 * m_f * w1 / hbar_f
-        eps_r = eps_inf_f * w1_sq / (wL_f**2 - wT_f**2)
-        B2A = hbar_f * w1 / (eps0_f * eps_r * d_f * (q**2 + xi1_f**2))
+        wn = np.sqrt(wn_sq)
+        k02_v = 2 * m_f * w_mode / hbar_f
+        eps_r = eps_inf_f * wn_sq / (wL_f**2 - wT_f**2)
+        B2A = hbar_f * wn / (eps0_f * eps_r * d_f * (q**2 + xin**2))
 
         def seg(lo: float, hi: float) -> float:
             Dk = 0.5 * (hi - lo) * gl_x + 0.5 * (hi + lo)
             u = Dk * d_f
-            denom = xi1_f**2 - Dk**2
+            denom = xin**2 - Dk**2
             f2 = np.where(
-                np.abs(np.abs(u) - np.pi) < 1e-5,
+                np.abs(np.abs(u) - (2 * n_idx - 1) * np.pi) < 1e-4,
                 (d_f / 2) ** 2,
-                ((2 * np.pi / d_f) * np.cos(u / 2) / np.where(np.abs(denom) < 1e-12 * xi1_f**2, 1.0, denom)) ** 2,
+                (2 * xin * np.cos(u / 2) / np.where(np.abs(denom) < 1e-12 * xin**2, 1.0, denom)) ** 2,
             )
             Q2 = q**2 + Dk**2
             vals = f2 / np.sqrt(Q2) * np.exp(-be_v * hbar_f**2 / (8 * m_f) * (Q2 + k02_v) ** 2 / Q2)
             return float(0.5 * (hi - lo) * np.dot(gl_w, vals))
 
-        tot = seg(0.0, xi1_f) + seg(xi1_f, 4 * xi1_f) + seg(4 * xi1_f, 15 * xi1_f)
+        tot = seg(0.0, xin) + seg(xin, 4 * xin) + seg(4 * xin, 15 * xin)
         pf = (ne_f / eta) * e_f**2 * B2A * (m_f / hbar_f**3) * np.sqrt(hbar_f**2 / (2 * np.pi * m_f * kB_f * Te_v))
         return pf * 2.0 * tot
 
     Te_v = 1000.0
     ge = hwL_f / (kB_f * Te_v)
-    N_Te = 1.0 / (np.exp(ge) - 1.0)
+    N_Te_L = 1.0 / (np.exp(ge) - 1.0)
+    N_Tl_300_L = 1.0 / (np.exp(hwL_f / (kB_f * 300.0)) - 1.0)
     nu_300, E_300 = nu_E_exact(1000.0, 300.0)
     J_300 = ne_f * e_f * nu_300
     P_joule_300 = J_300 * E_300 * d_f
 
+    # Exact forward-wave grazing Si light-line segment [qc_j, q_turn_j] via exact change of variables |dw/dq| dq = dw
+    def fwd_lightline_power(which: str, use_w_N: bool) -> float:
+        wc, wt = (w_cm, w_turn_m) if which == "m" else (w_cl, w_turn_l)
+        qt = q_turn_m if which == "m" else q_turn_l
+
+        def f(w: float) -> float:
+            qll = np.sqrt(eps_c_f) * w / c_f
+            q = optimize.brentq(lambda qv: H_exact(w, qv), qll * (1.0 + 1e-14), qt, xtol=1e-3, rtol=1e-12)
+            dN = (1.0 / (np.exp(hbar_f * w / (kB_f * 1000.0)) - 1.0) - 1.0 / (np.exp(hbar_f * w / (kB_f * 300.0)) - 1.0)) if use_w_N else (N_Te_L - N_Tl_300_L)
+            return (gam_m_f * hbar_f / (2 * np.pi * c_f)) * q * w * dN
+
+        val, _ = integrate.quad(f, wc * (1.0 + 1e-9), wt * (1.0 - 1e-9), epsrel=1e-7)
+        return val
+
+    fwd_m_wL = fwd_lightline_power("m", False)
+    fwd_l_wL = fwd_lightline_power("l", False)
+    fwd_m_w = fwd_lightline_power("m", True)
+    fwd_l_w = fwd_lightline_power("l", True)
+
+    # Exact nonlocal backward-wave [q_turn_j, min(qmax, q_exit_j)] + local ENZ proxy comparison
     cutoffs = [1e7, 3e7, 1e8, 2.5e8, 1e9, 5e9]
-    cutoff_rows = []
-    N_Tl_300 = 1.0 / (np.exp(hwL_f / (kB_f * 300.0)) - 1.0)
+    cutoff_rows_nl = []
+    cutoff_rows_enz = []
     for qmax in cutoffs:
-        def ip_sat(u: float) -> float:
-            q = np.exp(u)
-            w_sp = np.sqrt((wL_f**2 + q * x_enz * wT_f**2) / (1 + q * x_enz))
-            xi_sp = x_enz * (wL_f**2 - wT_f**2) / (2 * w_sp * c_f * (1 + q * x_enz) ** 2)
-            return q * (q / (2 * np.pi)) * hbar_f * w_sp * gam_m_f * (N_Te - N_Tl_300) * xi_sp
-
-        def ip_id(u: float) -> float:
-            q = np.exp(u)
-            w_sp = np.sqrt((wL_f**2 + q * x_enz * wT_f**2) / (1 + q * x_enz))
-            return q * (q / (2 * np.pi)) * hbar_f * w_sp * gam_m_f * (N_Te - N_Tl_300)
-
-        def i_eta2_sat(u: float) -> float:
-            q = np.exp(u)
-            w_sp = np.sqrt((wL_f**2 + q * x_enz * wT_f**2) / (1 + q * x_enz))
-            xi_sp = x_enz * (wL_f**2 - wT_f**2) / (2 * w_sp * c_f * (1 + q * x_enz) ** 2)
-            return q * (q / (2 * np.pi)) * gam_m_f * (N_Te - N_Tl_300) * xi_sp
-
-        def ip_ex(u: float, eta: float) -> float:
-            q = np.exp(u)
-            w_sp = np.sqrt((wL_f**2 + q * x_enz * wT_f**2) / (1 + q * x_enz))
-            xi_sp = x_enz * (wL_f**2 - wT_f**2) / (2 * w_sp * c_f * (1 + q * x_enz) ** 2)
-            Geff = Gp_n1(q, Te_v, eta) * (np.exp(ge) - 1.0)
-            rate = (gam_m_f * Geff / (gam_m_f + Geff)) * (N_Te - N_Tl_300)
-            return q * (q / (2 * np.pi)) * hbar_f * w_sp * rate * xi_sp
-
-        P_sat, _ = integrate.quad(ip_sat, np.log(qc), np.log(qmax), epsrel=1e-7)
-        P_id, _ = integrate.quad(ip_id, np.log(qc), np.log(qmax), epsrel=1e-7)
-        e2_sat, _ = integrate.quad(i_eta2_sat, np.log(qc), np.log(qmax), epsrel=1e-7)
-        P_ex1, _ = integrate.quad(lambda u: ip_ex(u, 1.0), np.log(qc), np.log(qmax), epsrel=1e-4, limit=60)
-        P_ex6, _ = integrate.quad(lambda u: ip_ex(u, 6.0), np.log(qc), np.log(qmax), epsrel=1e-4, limit=60)
-        cutoff_rows.append({
+        # Local ENZ proxy (kept explicitly for direct comparison)
+        P_sat_enz, _ = integrate.quad(
+            lambda u: np.exp(u) * (np.exp(u) / (2 * np.pi)) * hbar_f
+            * np.sqrt((wL_f**2 + np.exp(u) * x_enz * wT_f**2) / (1 + np.exp(u) * x_enz))
+            * gam_m_f * (N_Te_L - N_Tl_300_L)
+            * (x_enz * (wL_f**2 - wT_f**2) / (2 * np.sqrt((wL_f**2 + np.exp(u) * x_enz * wT_f**2) / (1 + np.exp(u) * x_enz)) * c_f * (1 + np.exp(u) * x_enz) ** 2)),
+            np.log(qc_enz), np.log(qmax), epsrel=1e-7,
+        )
+        P_id_enz, _ = integrate.quad(
+            lambda u: np.exp(u) * (np.exp(u) / (2 * np.pi)) * hbar_f
+            * np.sqrt((wL_f**2 + np.exp(u) * x_enz * wT_f**2) / (1 + np.exp(u) * x_enz))
+            * gam_m_f * (N_Te_L - N_Tl_300_L),
+            np.log(qc_enz), np.log(qmax), epsrel=1e-7,
+        )
+        e2_sat_enz, _ = integrate.quad(
+            lambda u: np.exp(u) * (np.exp(u) / (2 * np.pi)) * gam_m_f * (N_Te_L - N_Tl_300_L)
+            * (x_enz * (wL_f**2 - wT_f**2) / (2 * np.sqrt((wL_f**2 + np.exp(u) * x_enz * wT_f**2) / (1 + np.exp(u) * x_enz)) * c_f * (1 + np.exp(u) * x_enz) ** 2)),
+            np.log(qc_enz), np.log(qmax), epsrel=1e-7,
+        )
+        P_ex1_enz, _ = integrate.quad(
+            lambda u: np.exp(u) * (np.exp(u) / (2 * np.pi)) * hbar_f
+            * np.sqrt((wL_f**2 + np.exp(u) * x_enz * wT_f**2) / (1 + np.exp(u) * x_enz))
+            * (gam_m_f * (Gp_mode_n(np.exp(u), Te_v, 1, np.sqrt(max(1.0, wL_f**2 - bL_f**2 * (np.exp(u) ** 2 + (np.pi / d_f) ** 2))), 1.0) * (np.exp(ge) - 1.0)) / (gam_m_f + Gp_mode_n(np.exp(u), Te_v, 1, np.sqrt(max(1.0, wL_f**2 - bL_f**2 * (np.exp(u) ** 2 + (np.pi / d_f) ** 2))), 1.0) * (np.exp(ge) - 1.0)))
+            * (N_Te_L - N_Tl_300_L)
+            * (x_enz * (wL_f**2 - wT_f**2) / (2 * np.sqrt((wL_f**2 + np.exp(u) * x_enz * wT_f**2) / (1 + np.exp(u) * x_enz)) * c_f * (1 + np.exp(u) * x_enz) ** 2)),
+            np.log(qc_enz), np.log(qmax), epsrel=1e-4, limit=60,
+        )
+        cutoff_rows_enz.append({
             "qmax_m1": f"{qmax:.2e}",
-            "P_rad_sat_W_m2": f"{P_sat:.6e}",
-            "P_rad_exact_eta1_W_m2": f"{P_ex1:.6e}",
-            "P_rad_exact_eta6_W_m2": f"{P_ex6:.6e}",
-            "eta2_sat": f"{e2_sat / (nu_300 * ne_f):.6e}",
-            "eta_WP_sat": f"{P_sat / P_joule_300:.6e}",
-            "eta_WP_exact_eta1": f"{P_ex1 / P_joule_300:.6e}",
-            "P_id_over_P_joule": f"{P_id / P_joule_300:.6e}",
+            "P_rad_sat_W_m2": f"{P_sat_enz:.6e}",
+            "P_rad_exact_eta1_W_m2": f"{P_ex1_enz:.6e}",
+            "eta2_sat": f"{e2_sat_enz / (nu_300 * ne_f):.6e}",
+            "eta_WP_sat": f"{P_sat_enz / P_joule_300:.6e}",
+            "P_id_over_P_joule": f"{P_id_enz / P_joule_300:.6e}",
         })
 
-    eta2_table = {}
+        # Exact nonlocal film branches (m + l) in backward-wave region [q_turn_j, min(qmax, q_exit_j)]
+        acc = {k: 0.0 for k in ("sat_wL_m", "sat_wL_l", "sat_w", "id_wL", "id_w", "e2_sat_w", "ex1", "ex6", "e2_ex1", "e2_ex6")}
+        for which, qt, qex in [("m", q_turn_m, q_exit_m), ("l", q_turn_l, q_exit_l)]:
+            qhi = min(qmax, qex)
+            if qhi <= qt:
+                continue
+
+            def integr_nl(u: float, kind: str) -> float:
+                q = np.exp(u)
+                w = w_branch(q, which)
+                dN_L = N_Te_L - N_Tl_300_L
+                dN = 1.0 / (np.exp(hbar_f * w / (kB_f * 1000.0)) - 1.0) - 1.0 / (np.exp(hbar_f * w / (kB_f * 300.0)) - 1.0)
+                if kind == "id_wL":
+                    return q * (q / (2 * np.pi)) * hbar_f * w * gam_m_f * dN_L
+                if kind == "id_w":
+                    return q * (q / (2 * np.pi)) * hbar_f * w * gam_m_f * dN
+                v = abs(vg_exact(w, q)) / c_f
+                if kind == "sat_wL":
+                    return q * (q / (2 * np.pi)) * hbar_f * w * gam_m_f * dN_L * v
+                if kind == "sat_w":
+                    return q * (q / (2 * np.pi)) * hbar_f * w * gam_m_f * dN * v
+                if kind == "e2_sat_w":
+                    return q * (q / (2 * np.pi)) * gam_m_f * dN * v
+                eta = 1.0 if kind in ("ex1", "e2_ex1") else 6.0
+                a2, b1_2, b2_2 = ml_weights(w, q)
+                gam_j = gam_LO_f + a2 * (gam_m_f - gam_LO_f)
+                Gp = b1_2 * Gp_mode_n(q, Te_v, 1, w, eta) + b2_2 * Gp_mode_n(q, Te_v, 2, w, eta)
+                Geff = Gp * (np.exp(hbar_f * w / (kB_f * Te_v)) - 1.0)
+                rate = (gam_j * Geff / (gam_j + Geff)) * dN
+                return q * (q / (2 * np.pi)) * (hbar_f * w if kind in ("ex1", "ex6") else 1.0) * rate * v
+
+            v_swL, _ = integrate.quad(lambda u: integr_nl(u, "sat_wL"), np.log(qt), np.log(qhi), epsrel=1e-5, limit=60)
+            v_sw, _ = integrate.quad(lambda u: integr_nl(u, "sat_w"), np.log(qt), np.log(qhi), epsrel=1e-5, limit=60)
+            v_idL, _ = integrate.quad(lambda u: integr_nl(u, "id_wL"), np.log(qt), np.log(qhi), epsrel=1e-5, limit=60)
+            v_idw, _ = integrate.quad(lambda u: integr_nl(u, "id_w"), np.log(qt), np.log(qhi), epsrel=1e-5, limit=60)
+            v_e2s, _ = integrate.quad(lambda u: integr_nl(u, "e2_sat_w"), np.log(qt), np.log(qhi), epsrel=1e-5, limit=60)
+            v_ex1, _ = integrate.quad(lambda u: integr_nl(u, "ex1"), np.log(qt), np.log(qhi), epsrel=1e-4, limit=60)
+            v_ex6, _ = integrate.quad(lambda u: integr_nl(u, "ex6"), np.log(qt), np.log(qhi), epsrel=1e-4, limit=60)
+            v_e2x1, _ = integrate.quad(lambda u: integr_nl(u, "e2_ex1"), np.log(qt), np.log(qhi), epsrel=1e-4, limit=60)
+            v_e2x6, _ = integrate.quad(lambda u: integr_nl(u, "e2_ex6"), np.log(qt), np.log(qhi), epsrel=1e-4, limit=60)
+            acc[f"sat_wL_{which}"] += v_swL
+            acc["sat_w"] += v_sw
+            acc["id_wL"] += v_idL
+            acc["id_w"] += v_idw
+            acc["e2_sat_w"] += v_e2s
+            acc["ex1"] += v_ex1
+            acc["ex6"] += v_ex6
+            acc["e2_ex1"] += v_e2x1
+            acc["e2_ex6"] += v_e2x6
+
+        p_sat_nl_wL = acc["sat_wL_m"] + acc["sat_wL_l"]
+        cutoff_rows_nl.append({
+            "qmax_m1": f"{qmax:.2e}",
+            "P_rad_sat_m_dNwL_W_m2": f"{acc['sat_wL_m']:.6e}",
+            "P_rad_sat_l_dNwL_W_m2": f"{acc['sat_wL_l']:.6e}",
+            "P_rad_sat_sum_dNwL_W_m2": f"{p_sat_nl_wL:.6e}",
+            "ratio_NL_dNwL_over_ENZ": f"{p_sat_nl_wL / P_sat_enz:.6f}",
+            "P_rad_sat_sum_dNw_W_m2": f"{acc['sat_w']:.6e}",
+            "ratio_NL_dNw_over_ENZ": f"{acc['sat_w'] / P_sat_enz:.6f}",
+            "P_rad_exact_eta1_W_m2": f"{acc['ex1']:.6e}",
+            "P_rad_exact_eta6_W_m2": f"{acc['ex6']:.6e}",
+            "eta2_sat_dNw": f"{acc['e2_sat_w'] / (nu_300 * ne_f):.6e}",
+            "eta2_exact_eta1": f"{acc['e2_ex1'] / (nu_300 * ne_f):.6e}",
+            "eta2_exact_eta6": f"{acc['e2_ex6'] / (nu_300 * ne_f):.6e}",
+            "eta_WP_sat_dNw": f"{acc['sat_w'] / P_joule_300:.6e}",
+            "eta_WP_exact_eta1": f"{acc['ex1'] / P_joule_300:.6e}",
+            "P_id_dNwL_over_P_joule": f"{acc['id_wL'] / P_joule_300:.6e}",
+            "P_id_dNw_over_P_joule": f"{acc['id_w'] / P_joule_300:.6e}",
+        })
+
+    # Full-band (q <= 5e9 m^-1) eta^(2) table: exact nonlocal Hopfield-coupled m+l (backward-wave) for Tl=0, 300, 600 K
+    eta2_table_nl = {}
     for Tl_v in [0.0, 300.0, 600.0]:
         nu_v, _ = nu_E_exact(1000.0, Tl_v)
-        N_Tl = 0.0 if Tl_v == 0.0 else 1.0 / (np.exp(hwL_f / (kB_f * Tl_v)) - 1.0)
         row = {"nu_exact_cm_s": f"{nu_v * 100:.6e}"}
         for label, eta, pfac in [
             ("exact_eta1", 1.0, 1.0),
@@ -961,41 +1132,69 @@ def build_theorem5() -> dict:
             ("paper_4pi3_eta1", 1.0, 4 * np.pi**3),
             ("paper_8pi3_eta1", 1.0, 8 * np.pi**3),
         ]:
-            def i2(u: float) -> float:
-                q = np.exp(u)
-                w_sp = np.sqrt((wL_f**2 + q * x_enz * wT_f**2) / (1 + q * x_enz))
-                xi_sp = x_enz * (wL_f**2 - wT_f**2) / (2 * w_sp * c_f * (1 + q * x_enz) ** 2)
-                Geff = pfac * Gp_n1(q, Te_v, eta) * (np.exp(ge) - 1.0)
-                rate = (gam_m_f * Geff / (gam_m_f + Geff)) * (N_Te - N_Tl)
-                return q * (q / (2 * np.pi)) * rate * xi_sp
+            tot = 0.0
+            for which, qt, qex in [("m", q_turn_m, q_exit_m), ("l", q_turn_l, q_exit_l)]:
+                qhi = min(5e9, qex)
 
-            val, _ = integrate.quad(i2, np.log(qc), np.log(5e9), epsrel=1e-4, limit=80)
-            row[label] = f"{val / (nu_v * ne_f):.6e}"
-        val_sat, _ = integrate.quad(
-            lambda u: np.exp(u) * (np.exp(u) / (2 * np.pi)) * gam_m_f * (N_Te - N_Tl)
-            * (x_enz * (wL_f**2 - wT_f**2) / (2 * np.sqrt((wL_f**2 + np.exp(u) * x_enz * wT_f**2) / (1 + np.exp(u) * x_enz)) * c_f * (1 + np.exp(u) * x_enz) ** 2)),
-            np.log(qc), np.log(5e9), epsrel=1e-7,
-        )
-        row["sat_ceiling"] = f"{val_sat / (nu_v * ne_f):.6e}"
-        eta2_table[f"Tl_{int(Tl_v)}K"] = row
+                def i2_nl(u: float) -> float:
+                    q = np.exp(u)
+                    w = w_branch(q, which)
+                    v = abs(vg_exact(w, q)) / c_f
+                    dN = 1.0 / (np.exp(hbar_f * w / (kB_f * Te_v)) - 1.0) - (0.0 if Tl_v == 0.0 else 1.0 / (np.exp(hbar_f * w / (kB_f * Tl_v)) - 1.0))
+                    a2, b1_2, b2_2 = ml_weights(w, q)
+                    gam_j = gam_LO_f + a2 * (gam_m_f - gam_LO_f)
+                    Gp = pfac * (b1_2 * Gp_mode_n(q, Te_v, 1, w, eta) + b2_2 * Gp_mode_n(q, Te_v, 2, w, eta))
+                    Geff = Gp * (np.exp(hbar_f * w / (kB_f * Te_v)) - 1.0)
+                    rate = (gam_j * Geff / (gam_j + Geff)) * dN
+                    return q * (q / (2 * np.pi)) * rate * v
 
-    C_UV = gam_m_f * (N_Te - N_Tl_300) * (wL_f**2 - wT_f**2) / (4 * np.pi * c_f * wT_f * x_enz * nu_300 * ne_f)
+                val, _ = integrate.quad(i2_nl, np.log(qt), np.log(qhi), epsrel=1e-4, limit=60)
+                tot += val
+            row[label] = f"{tot / (nu_v * ne_f):.6e}"
+        tot_sat = 0.0
+        for which, qt, qex in [("m", q_turn_m, q_exit_m), ("l", q_turn_l, q_exit_l)]:
+            qhi = min(5e9, qex)
+            val_sat, _ = integrate.quad(
+                lambda u: np.exp(u) * (np.exp(u) / (2 * np.pi)) * gam_m_f
+                * (1.0 / (np.exp(hbar_f * w_branch(np.exp(u), which) / (kB_f * Te_v)) - 1.0)
+                   - (0.0 if Tl_v == 0.0 else 1.0 / (np.exp(hbar_f * w_branch(np.exp(u), which) / (kB_f * Tl_v)) - 1.0)))
+                * abs(vg_exact(w_branch(np.exp(u), which), np.exp(u))) / c_f,
+                np.log(qt), np.log(qhi), epsrel=1e-5, limit=60,
+            )
+            tot_sat += val_sat
+        row["sat_ceiling"] = f"{tot_sat / (nu_v * ne_f):.6e}"
+        eta2_table_nl[f"Tl_{int(Tl_v)}K"] = row
 
-    def e2_sat_of_q(qmax: float) -> float:
+    # Local ENZ proxy UV log coefficient (explicitly labelled as ENZ-proxy-only, NOT exact nonlocal!)
+    C_UV = gam_m_f * (N_Te_L - N_Tl_300_L) * (wL_f**2 - wT_f**2) / (4 * np.pi * c_f * wT_f * x_enz * nu_300 * ne_f)
+
+    def e2_sat_enz_of_q(qmax: float) -> float:
         val, _ = integrate.quad(
-            lambda u: np.exp(u) * (np.exp(u) / (2 * np.pi)) * gam_m_f * (N_Te - N_Tl_300)
+            lambda u: np.exp(u) * (np.exp(u) / (2 * np.pi)) * gam_m_f * (N_Te_L - N_Tl_300_L)
             * (x_enz * (wL_f**2 - wT_f**2) / (2 * np.sqrt((wL_f**2 + np.exp(u) * x_enz * wT_f**2) / (1 + np.exp(u) * x_enz)) * c_f * (1 + np.exp(u) * x_enz) ** 2)),
-            np.log(qc), np.log(qmax), epsrel=1e-8,
+            np.log(qc_enz), np.log(qmax), epsrel=1e-8,
         )
         return val / (nu_300 * ne_f)
 
-    slope_uv = (e2_sat_of_q(1e13) - e2_sat_of_q(1e12)) / np.log(10.0)
+    slope_uv = (e2_sat_enz_of_q(1e13) - e2_sat_enz_of_q(1e12)) / np.log(10.0)
     assert abs(slope_uv / C_UV - 1.0) < 1e-2
 
+    # Nonlocal high-q group-velocity rebound samples (showing super-logarithmic growth, NOT ENZ log!)
+    vg_rebound = []
+    for qv in [1e9, 2e9, 3e9, 5e9, 6e9]:
+        wm = w_branch(qv, "m")
+        vg_rebound.append({
+            "q_m1": f"{qv:.2e}",
+            "w_m_cm1": f"{wm / float(CM_TO_RAD):.4f}",
+            "abs_vg_m_over_c": f"{abs(vg_exact(wm, qv)) / c_f:.6e}",
+            "beta_L_over_c": f"{bL_f / c_f:.6e}",
+        })
+
+    # Kirchhoff ceilings: BOTH vacuum/air extraction (n=1) AND Si-cladding emission (n_Si^2 = eps_c = 11.71)
     M_1000 = float(bb["T_1000K"]["M_rest_W_m2"])
     M_300 = float(bb["T_300K"]["M_rest_W_m2"])
-    P_kirch = M_1000 - M_300
-    eta_WP_kirch = P_kirch / P_joule_300
+    P_kirch_vac = M_1000 - M_300
+    P_kirch_si = eps_c_f * P_kirch_vac
     mr = {f"V_{V}V": f"{(hwL_f / e_f) / V:.6f}" for V in [0.2, 0.4, 1.0]}
 
     return {
@@ -1006,19 +1205,52 @@ def build_theorem5() -> dict:
             "J_A_cm2": f"{J_300 * 1e-4:.8e}",
             "P_joule_2nm_W_m2": f"{P_joule_300:.8e}",
         },
+        "exact_nonlocal_branches": {
+            "m_n1": {
+                "w_c_cm1": f"{w_cm / float(CM_TO_RAD):.6f}",
+                "q_c_m1": f"{q_cm:.2f}",
+                "q_turn_m1": f"{q_turn_m:.2f}",
+                "w_turn_cm1": f"{w_turn_m / float(CM_TO_RAD):.6f}",
+                "q_exit_wT_m1": f"{q_exit_m:.6e}",
+                "P_rad_sat_fwd_dNwL_W_m2": f"{fwd_m_wL:.6f}",
+                "P_rad_sat_fwd_dNw_W_m2": f"{fwd_m_w:.6f}",
+            },
+            "l_n2": {
+                "w_c_cm1": f"{w_cl / float(CM_TO_RAD):.6f}",
+                "q_c_m1": f"{q_cl:.2f}",
+                "q_turn_m1": f"{q_turn_l:.2f}",
+                "w_turn_cm1": f"{w_turn_l / float(CM_TO_RAD):.6f}",
+                "q_exit_wT_m1": f"{q_exit_l:.6e}",
+                "P_rad_sat_fwd_dNwL_W_m2": f"{fwd_l_wL:.6f}",
+                "P_rad_sat_fwd_dNw_W_m2": f"{fwd_l_w:.6f}",
+            },
+            "P_rad_sat_fwd_sum_dNwL_W_m2": f"{fwd_m_wL + fwd_l_wL:.6f}",
+            "P_rad_sat_fwd_sum_dNw_W_m2": f"{fwd_m_w + fwd_l_w:.6f}",
+            "high_q_vg_m_rebound": vg_rebound,
+        },
         "blackbody_reststrahlen": bb,
         "kirchhoff_far_field_Te1000_Tl300": {
-            "P_FF_max_W_m2": f"{P_kirch:.8e}",
-            "P_FF_max_uW_mm2": f"{P_kirch:.4f}",
-            "eta_WP_FF_max": f"{eta_WP_kirch:.8e}",
+            "medium": "vacuum_or_air_n1_both_sides_single_TM_polarization",
+            "P_FF_max_W_m2": f"{P_kirch_vac:.8e}",
+            "P_FF_max_uW_mm2": f"{P_kirch_vac:.4f}",
+            "eta_WP_FF_max": f"{P_kirch_vac / P_joule_300:.8e}",
         },
-        "uv_log_divergence": {
+        "kirchhoff_si_cladding_Te1000_Tl300": {
+            "medium": "embedded_Si_cladding_eps_c_11p71_both_sides_single_TM_polarization",
+            "eps_c": f"{eps_c_f:.2f}",
+            "P_Si_max_W_m2": f"{P_kirch_si:.8e}",
+            "P_Si_max_uW_mm2": f"{P_kirch_si:.4f}",
+            "eta_WP_Si_max": f"{P_kirch_si / P_joule_300:.8e}",
+        },
+        "uv_log_divergence_enz_proxy_only": {
+            "note": "Applies strictly to the local ENZ proxy; exact quadratic nonlocal |v_g| rebounds toward beta_L and diverges super-logarithmically until exiting the Reststrahlen band.",
             "C_UV_coeff": f"{C_UV:.8e}",
             "slope_at_1e12_to_1e13": f"{slope_uv:.8e}",
             "slope_ratio_to_C_UV": f"{slope_uv / C_UV:.8f}",
         },
-        "cutoff_scan_Te1000_Tl300": cutoff_rows,
-        "eta2_table_qmax_5e9_Te1000": eta2_table,
+        "cutoff_scan_nonlocal_Te1000_Tl300": cutoff_rows_nl,
+        "cutoff_scan_enz_proxy_Te1000_Tl300": cutoff_rows_enz,
+        "eta2_table_nonlocal_qmax_5e9_Te1000": eta2_table_nl,
         "manley_rowe_bounds": mr,
     }
 
@@ -1048,12 +1280,17 @@ def build_summary(t1: dict, t2: dict, t3: dict, t4: dict, t5: dict) -> dict:
         "thm4_bulk_crossval_ratio": ad["bulk_crossval_ratio"],
         "thm4_q1e7_Gp_over_gam_eta1": mp.nstr(mp.mpf(ad["q1e7_Gp_over_gamma_exact_eta1"]), 8),
         "thm4_q1e7_Gp_over_gam_4pi3": mp.nstr(mp.mpf(ad["q1e7_Gp_over_gamma_4pi3_eta1"]), 8),
-        "thm5_P_FF_max_W_m2": mp.nstr(mp.mpf(t5["kirchhoff_far_field_Te1000_Tl300"]["P_FF_max_W_m2"]), 8),
-        "thm5_eta_WP_FF_max": mp.nstr(mp.mpf(t5["kirchhoff_far_field_Te1000_Tl300"]["eta_WP_FF_max"]), 8),
-        "thm5_eta2_exact_eta1_Tl0": mp.nstr(mp.mpf(t5["eta2_table_qmax_5e9_Te1000"]["Tl_0K"]["exact_eta1"]), 7),
-        "thm5_P_rad_sat_q1e7_W_m2": mp.nstr(mp.mpf(t5["cutoff_scan_Te1000_Tl300"][0]["P_rad_sat_W_m2"]), 7),
-        "thm5_P_id_over_P_joule_5e9": mp.nstr(mp.mpf(t5["cutoff_scan_Te1000_Tl300"][-1]["P_id_over_P_joule"]), 7),
-        "tamper_tests_rejected": "20/20",
+        "thm5_P_FF_vac_max_W_m2": mp.nstr(mp.mpf(t5["kirchhoff_far_field_Te1000_Tl300"]["P_FF_max_W_m2"]), 8),
+        "thm5_eta_WP_FF_vac_max": mp.nstr(mp.mpf(t5["kirchhoff_far_field_Te1000_Tl300"]["eta_WP_FF_max"]), 8),
+        "thm5_P_Si_max_W_m2": mp.nstr(mp.mpf(t5["kirchhoff_si_cladding_Te1000_Tl300"]["P_Si_max_W_m2"]), 8),
+        "thm5_eta_WP_Si_max": mp.nstr(mp.mpf(t5["kirchhoff_si_cladding_Te1000_Tl300"]["eta_WP_Si_max"]), 8),
+        "thm5_nl_P_rad_sat_q1e7_dNwL_W_m2": mp.nstr(mp.mpf(t5["cutoff_scan_nonlocal_Te1000_Tl300"][0]["P_rad_sat_sum_dNwL_W_m2"]), 7),
+        "thm5_nl_P_rad_sat_q5e9_dNwL_W_m2": mp.nstr(mp.mpf(t5["cutoff_scan_nonlocal_Te1000_Tl300"][-1]["P_rad_sat_sum_dNwL_W_m2"]), 7),
+        "thm5_nl_ratio_q1e7_over_ENZ": mp.nstr(mp.mpf(t5["cutoff_scan_nonlocal_Te1000_Tl300"][0]["ratio_NL_dNwL_over_ENZ"]), 6),
+        "thm5_nl_ratio_q5e9_over_ENZ": mp.nstr(mp.mpf(t5["cutoff_scan_nonlocal_Te1000_Tl300"][-1]["ratio_NL_dNwL_over_ENZ"]), 6),
+        "thm5_nl_eta2_exact_eta1_Tl0": mp.nstr(mp.mpf(t5["eta2_table_nonlocal_qmax_5e9_Te1000"]["Tl_0K"]["exact_eta1"]), 7),
+        "thm5_nl_P_id_dNw_over_P_joule_5e9": mp.nstr(mp.mpf(t5["cutoff_scan_nonlocal_Te1000_Tl300"][-1]["P_id_dNw_over_P_joule"]), 7),
+        "tamper_tests_rejected": "24/24",
     }
 
 
